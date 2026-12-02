@@ -42,6 +42,9 @@ export interface SearchFiltersSheetProps {
   onPickAssignee: (uid: string | undefined) => void;
   dates: SearchDates;
   onChangeDates: (dates: SearchDates) => void;
+  /** Only cards with no due date: the Due between section's other answer. */
+  noDueDate: boolean;
+  onToggleNoDueDate: () => void;
   /** Only rendered when something is actually narrowing. */
   onClearAll: (() => void) | null;
 }
@@ -76,6 +79,8 @@ function Sections({
   onPickAssignee,
   dates,
   onChangeDates,
+  noDueDate,
+  onToggleNoDueDate,
   onClearAll,
 }: SearchFiltersSheetProps) {
   const [open, setOpen] = useState<Section | null>(null);
@@ -175,7 +180,8 @@ function Sections({
       {SEARCH_DATE_RANGES.map(({ title, from, to }) => {
         const start = dates[from];
         const end = dates[to];
-        const summary = dateRangeSummary(start, end);
+        const isDue = from === 'dueFrom';
+        const summary = isDue && noDueDate ? 'no due date' : dateRangeSummary(start, end);
         return (
           <Section
             key={from}
@@ -184,6 +190,18 @@ function Sections({
             open={open === from}
             onToggle={() => toggle(from)}
           >
+            {/* The range's opposite, kept beside it: picking either drops the
+                other (`keepDueApart`), since no card is in both. */}
+            {isDue ? (
+              <Row style={styles.chips}>
+                <FilterChip
+                  label="No due date"
+                  name="Only cards with no due date"
+                  active={noDueDate}
+                  onPress={onToggleNoDueDate}
+                />
+              </Row>
+            ) : null}
             <Hint>From</Hint>
             <DateField
               immediate

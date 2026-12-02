@@ -677,7 +677,11 @@ opened (`Board: Fundraising 2026`, `Labels (2)`):
 - **Board** — narrow to a single board.
 - **Labels** — pick one or several; you get cards carrying **any** of them.
 - **Assigned to** — narrow to one person's cards, or back to **Anyone**.
-- **Due between** — find cards with a due date in the range you choose.
+- **Due between** — find cards with a due date in the range you choose. The
+  **No due date** chip at the top of the section does the opposite: it finds
+  the cards nobody has given a date. Choosing it clears the range, and choosing
+  a date clears it, because no card can be both. It also takes the place of
+  **Overdue**, for the same reason.
 - **Active between** — find cards whose last activity was in the range you choose.
   Activity dates use the institute’s time zone.
 

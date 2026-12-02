@@ -2102,6 +2102,28 @@ try {
   await activeRange.click();
   check('removing the date range chips restores the results', (await resultCount()) === allCount);
 
+  // No due date: "Fix signup flow" was given today's date above, "Book venue"
+  // never was. Picking it while a due range is set drops the range (no card is
+  // in both), and the undated card showing is the signal the filter ran before
+  // the dated one is counted absent.
+  await admin.getByRole('button', { name: 'Filters', exact: true }).click();
+  await admin.getByRole('button', { name: 'Due between', exact: true }).click();
+  await admin.getByLabel('Due between from', { exact: true }).fill('2000-01-01');
+  await admin.getByRole('button', { name: 'Only cards with no due date filter, off' }).click();
+  await admin.getByRole('button', { name: 'Due between · no due date', exact: true }).waitFor();
+  await admin.getByRole('button', { name: 'Done', exact: true }).click();
+  const noDue = admin.getByRole('button', { name: 'Remove the No due date filter' });
+  await noDue.waitFor();
+  await admin.getByTestId('card-Book venue').waitFor({ timeout: 20000 });
+  check(
+    'No due date lists undated cards only, and replaces a due range',
+    (await admin.getByTestId('card-Fix signup flow').count()) === 0 &&
+      (await dueRange.count()) === 0 &&
+      (await resultCount()) < allCount,
+  );
+  await noDue.click();
+  check('removing the No due date chip restores the results', (await resultCount()) === allCount);
+
   /**
    * Labels are picked from the Filters sheet now, not a dropdown.
    *

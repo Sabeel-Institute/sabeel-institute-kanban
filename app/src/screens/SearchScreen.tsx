@@ -110,7 +110,7 @@ export function SearchScreen({ user }: { user: SessionUser }) {
    * meant to return you to what you were looking at.
    */
   const filters = useSearchFilters();
-  const { text, archivedOnly, overdueOnly, priorities, labelIds, boardId, assigneeUid, sort } = filters;
+  const { text, archivedOnly, due, priorities, labelIds, boardId, assigneeUid, sort } = filters;
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [cards, setCards] = useState<SearchableCard[] | null>(null);
   const [loading, setLoading] = useState(false);
@@ -304,11 +304,7 @@ export function SearchScreen({ user }: { user: SessionUser }) {
    * not narrowing it, and a clear-all that silently reset the order would be
    * doing something its name does not say.
    */
-  const cardFilters = useMemo(
-    () => ({ ...filters, due: filters.overdueOnly ? 'overdue' as const : undefined }),
-    [filters],
-  );
-  const anyActive = hasActiveFilters(cardFilters);
+  const anyActive = hasActiveFilters(filters);
 
   // Search BROWSES by default: with no text and no chips it lists everything you
   // can see, most recently active first. It used to show nothing until you
@@ -327,12 +323,12 @@ export function SearchScreen({ user }: { user: SessionUser }) {
   const today = todayInOrgTz();
   const { results, total } = useMemo(() => {
     if (!cards) return { results: [], total: 0 };
-    const matched = filterCards(cards, cardFilters, today, finished);
+    const matched = filterCards(cards, filters, today, finished);
     // The cap slices AFTER the ordering, which is what makes "Oldest first"
     // honest: it shows the 200 oldest rather than 200 arbitrary cards sorted.
     const ordered = orderCards(matched, sort, text);
     return { results: ordered.slice(0, RESULT_CAP), total: ordered.length };
-  }, [cards, cardFilters, text, sort, finished, today]);
+  }, [cards, filters, text, sort, finished, today]);
 
   return (
     <Screen width="list">
@@ -378,8 +374,10 @@ export function SearchScreen({ user }: { user: SessionUser }) {
           />
           <FilterChip
             label="Overdue"
-            active={overdueOnly}
-            onPress={() => setSearchFilters((f) => ({ overdueOnly: !f.overdueOnly }))}
+            active={due === 'overdue'}
+            onPress={() =>
+              setSearchFilters((f) => ({ due: f.due === 'overdue' ? undefined : 'overdue' }))
+            }
           />
           <Select
             label="Sort"
@@ -446,6 +444,14 @@ export function SearchScreen({ user }: { user: SessionUser }) {
               }
             />
           ))}
+          {due === 'none' ? (
+            <FilterChip
+              label="No due date"
+              accessibilityLabel="Remove the No due date filter"
+              active
+              onPress={() => setSearchFilters({ due: undefined })}
+            />
+          ) : null}
           {SEARCH_DATE_RANGES.map(({ title, from, to }) => {
             const summary = dateRangeSummary(filters[from], filters[to]);
             return summary ? (
@@ -478,6 +484,10 @@ export function SearchScreen({ user }: { user: SessionUser }) {
         visible={filtersOpen}
         dates={filters}
         onChangeDates={setSearchFilters}
+        noDueDate={due === 'none'}
+        onToggleNoDueDate={() =>
+          setSearchFilters((f) => ({ due: f.due === 'none' ? undefined : 'none' }))
+        }
         onClose={() => setFiltersOpen(false)}
         priorities={priorities}
         onTogglePriority={(p) =>
