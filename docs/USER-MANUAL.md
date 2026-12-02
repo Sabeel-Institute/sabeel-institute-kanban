@@ -657,7 +657,7 @@ sort control:
 - **Archived** — shows **only** archived cards, and hides the live ones. This is
   the other way to find something you archived, alongside a board's own archive.
 - **Overdue** — only cards past their due date, leaving out finished ones on a
-  board with lanes.
+  board with lanes. Turning it on takes **No due date** off (see Filters below).
 - **Sort** — see below.
 
 <div class="pair">
