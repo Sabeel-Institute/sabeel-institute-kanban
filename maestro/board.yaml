@@ -91,6 +91,33 @@ name: Board, card, rich text and gestures
 - inputText: "Native flow line"
 - tapOn: "Bold"
 - inputText: " bold"
+- tapOn: "Bold"
+- inputText: " "
+# A link added at the caret, then edited: the caret at a link's end is in it,
+# and the Link button must open it as Edit link with its address and words,
+# not an empty Add a link (#172).
+- tapOn: "Link"
+- assertVisible: "Add a link"
+- inputText: "https://ok.test/a"
+- tapOn:
+    below: "Text to show"
+- inputText: "site"
+- tapOn: "Add link"
+- extendedWaitUntil:
+    notVisible: "Add a link"
+    timeout: 10000
+- tapOn: "Link"
+- assertVisible: "Edit link"
+- assertVisible: "https://ok.test/a"
+- takeScreenshot: 03a-edit-link
+- tapOn:
+    below: "Text to show"
+- eraseText: 10
+- inputText: "docs"
+- tapOn: "Save link"
+- extendedWaitUntil:
+    notVisible: "Edit link"
+    timeout: 10000
 # Android's keyboard covers Save. iOS leaves it in view, and Maestro cannot
 # dismiss the native editor's keyboard there.
 - runFlow:
@@ -100,7 +127,7 @@ name: Board, card, rich text and gestures
       - hideKeyboard
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "[\\s\\S]*Native flow line bold[\\s\\S]*"
+    visible: "[\\s\\S]*Native flow line bold docs[\\s\\S]*"
     timeout: 15000
 - takeScreenshot: 03-card-description
 

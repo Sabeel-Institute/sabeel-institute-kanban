@@ -641,7 +641,8 @@ Re-record a film, and publish, whenever a screen it shows changes.
 
 ## Patched dependencies
 
-`patches/` holds `patch-package` patches, applied by the root `postinstall` on
+The patches live in app-kit (`node_modules/@sabeel-institute/app-kit/patches`),
+beside the rich text that needs them, and the root `postinstall` applies them on
 every `npm install` and `npm ci`. There is one, two changes to
 `react-native-enriched-html`'s Android parser, and `app/src/richTextSeam.test.ts`
 fails if either did not apply:
@@ -655,8 +656,8 @@ fails if either did not apply:
 When the library moves, `npm install` reports a patch that no longer applies. Read
 the new parser first: if its list state is no longer static, drop that change and
 the test's assertion about the reason; if `toHtml` now escapes the address, drop
-that one. Regenerate what is left with
-`npx patch-package react-native-enriched-html`. Either way, re-run the cold-start
+that one. Regenerate what is left in a clone of app-kit with
+`npx patch-package react-native-enriched-html`, and move Kanban's pin. Either way, re-run the cold-start
 check on the emulator, since a warm re-open can look right with the bug intact,
 and the conformance run below.
 
@@ -668,25 +669,19 @@ parsers, which are not a browser's (iOS makes `<br>` a newline only beside a
 tag, Android collapses spaces). Unit tests compare our converters with our idea
 of HTML; this compares them with the library's:
 
+The check lives with the converters, in `Sabeel-Institute/app-kit`
+(`scripts/richtext-conformance.mjs`), and runs from a clone of it:
+
 ```sh
-npm run build -w @sabeel/shared
-node scripts/richtext-conformance.mjs              # 20000 mixed documents
-node scripts/richtext-conformance.mjs --set plain  # documents shaped as people write them
+npm run conformance                                                 # 20000 mixed documents
+npm run build && node scripts/richtext-conformance.mjs --set plain  # shaped as people write them
 ```
 
 It feeds seeded markdown through Node ports of Android's `EnrichedParser.java`
-and iOS's `HtmlParser.mm` (`scripts/richtext-conformance/ports.mjs`) and
-compares, per surface, what the phone would draw and what an unedited save in
-the phone editor would store with the document the web draws. Each kind of
-difference is printed with shrunk examples; the run exits 1 on a kind not in
-`KNOWN` at the top of the script, or one well commoner than it expects there. Run it by hand whenever
-`react-native-enriched-html` or `packages/shared/src/richtext*.ts` changes. It
-is not in CI: it takes a minute or more, and what it guards changes rarely.
-
-Two things it will not do for you. The ports describe version 1.1.1 with this
-repo's patch, and it refuses any other version until they have been checked
-against the new parsers' source. And it is a model: what it says about a
-device is evidence only while the ports match the code, so a change it calls
+and iOS's `HtmlParser.mm` and compares, per surface, what the phone would draw
+and what an unedited save in the phone editor would store with the document
+the web draws. Run it whenever `react-native-enriched-html` or app-kit's
+converters change; app-kit's `CLAUDE.md` says how to read it. A change it calls
 safe still goes through the Native workflow (`maestro/board.yaml`) on the
 Android emulator and the iPhone simulator.
 

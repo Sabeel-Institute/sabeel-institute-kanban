@@ -410,6 +410,15 @@ who has left it, "Someone". Readers show the stored name first.
 
 ## Descriptions and comments are rich text
 
+- **Rich text is app-kit's** (2026-12-03): the stored format, converters,
+  link rules, mentions, both editors, the display and the link panel live in
+  `Sabeel-Institute/app-kit` (`src/rich-text`), shared with the LMS and
+  pinned by commit in `app` and `packages/shared`, which re-exports the core.
+  The app hands it colours, `Sheet`, `Icon` and how to open a link through
+  `RichTextProvider` (`app/src/richTextKit.tsx`). A change lands in app-kit
+  by pull request, then this repo moves both pins together. Its
+  `docs/DESIGN-RICH-TEXT.md` is the full statement, link rules included
+  (they follow Google Docs). What follows is what this app relies on.
 - **MARKDOWN, restricted to FIVE elements** (changed 2026-07-30, reversing the
   2026-07-20 plain-text decision on the explicit request that decision named).
   Bold, italic, bullet list, ordered list, link. **Nothing else** — no headings,
@@ -417,8 +426,8 @@ who has left it, "Someone". Readers show the stored name first.
   because attachments cover those. The vocabulary is small because the team's
   real content needed nothing more (measured, not assumed) and because a small
   vocabulary is what makes the round trip provable.
-  `packages/shared/src/richtext.ts` is the one definition; `RICH_VOCABULARY` is
-  the list.
+  app-kit's `richtext.ts` is the one definition; `RICH_VOCABULARY` is the
+  list.
 - **Markdown is storage the user never sees.** Both editors are WYSIWYG with a
   toolbar. Nobody types syntax — that was the whole objection to markdown in
   2026-07-20 and it still stands.
@@ -434,11 +443,15 @@ who has left it, "Someone". Readers show the stored name first.
   the other mark: `**x *y***` reads back with literal asterisks. It predates
   the phone editors and is left until emphasis is parsed by delimiter runs.
 - **Whether a phone shows and saves what the web does is measured, not
-  assumed.** `node scripts/richtext-conformance.mjs` runs seeded documents
-  through Node ports of the library's two HTML parsers; run it whenever
-  `react-native-enriched-html` or `packages/shared/src/richtext*.ts` changes
-  (`docs/DEV-TOOLING.md`, "Rich text on the phones").
-- **An agent's rich text goes through `fromAgentMarkdown`** (`richtextAgent.ts`)
+  assumed.** app-kit's `npm run conformance` runs seeded documents through
+  Node ports of the library's two HTML parsers; run it whenever
+  `react-native-enriched-html` or the converters change (`docs/DEV-TOOLING.md`,
+  "Rich text on the phones").
+- **A line break inside a list item displays, and no editor makes one.**
+  Shift+Enter in a browser list item starts a new item, and a phone editor
+  opens an existing one as an item per line, so both phones save what they
+  show.
+- **An agent's rich text goes through `fromAgentMarkdown`** (app-kit's `richtextAgent.ts`)
   on every MCP tool that writes a description, a comment or notes, and the
   tools describe the five elements with one string (`RICH_TEXT_HELP`). Stored
   raw, an agent's `## Heading` read as those characters on the card.
@@ -459,12 +472,12 @@ who has left it, "Someone". Readers show the stored name first.
   library's web build must never load: it renders through `innerHTML` and
   brings TipTap. Toolbar, mention policy and converter are shared.
   `docs/RESEARCH-RICH-TEXT.md` records why the editor is split.
-- **`patches/` changes one line of that library: `fromHtml` is
-  `synchronized`.** Its Android parser keeps list state in static fields, and a
+- **app-kit's `patches/` changes that library: `fromHtml` is
+  `synchronized`,** and a link's address is entity-encoded. Its Android parser keeps list state in static fields, and a
   text view is parsed on the layout thread and the UI thread together.
   Unpatched, five cold starts in fourteen drew a numbered list out of order
-  with phantom rows, and the editor shares the parser. `patch-package` applies
-  it on install, and `app/src/richTextSeam.test.ts` fails if it did not, or
+  with phantom rows, and the editor shares the parser. The root `postinstall`
+  applies it from app-kit on install, and `app/src/richTextSeam.test.ts` fails if it did not, or
   once upstream no longer needs it. Two more of the library's habits are
   answered in `richDocToDisplayHtml`: it paints list markers off the canvas in
   a right-to-left paragraph, so a list holding an RTL item gets typed markers,

@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { CARD_DESCRIPTION_MAX, storedLength } from '@sabeel/shared';
-import { RichEditor } from './RichEditor';
-import { RichText } from './RichText';
+import { RichEditor } from '@sabeel-institute/app-kit/rich-text/ui';
+import { RichText } from '@sabeel-institute/app-kit/rich-text/ui';
 import { Button, Hint, Card as Panel, Row } from './ui';
 import { updateCard } from '../cards';
 import type { SessionUser } from '../session';

@@ -12,5 +12,8 @@
   "devDependencies": {
     "typescript": "~6.0.3",
     "vitest": "^4.1.11"
+  },
+  "dependencies": {
+    "@sabeel-institute/app-kit": "github:Sabeel-Institute/app-kit#0029097c2bbc5883dfba1c10cbfbb30bf1b9f98b"
   }
 }

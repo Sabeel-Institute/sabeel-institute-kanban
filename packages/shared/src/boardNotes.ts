@@ -10,7 +10,7 @@
  * said in a line.
  */
 import { todayInOrgTz } from './due';
-import { parseRich, type RichInline } from './richtext';
+import { parseRich, type RichInline } from '@sabeel-institute/app-kit/rich-text';
 
 /** Stored characters, the rich text's markdown included. Restated in firestore.rules. */
 export const BOARD_NOTES_MAX = 50000;

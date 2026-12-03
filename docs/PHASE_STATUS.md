@@ -59,8 +59,11 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now:** nothing. v0.28.0 re-recorded the Search film and every film's
-phone cut, and retook the two Filters pictures.
+**Owed now** (rich text on app-kit): a browser draws a full blank line
+between paragraphs, as the phones do, so every computer cut that shows a
+description, comment or notes with more than one paragraph (the card and notes
+films at least), and the manual pictures of them, change. The phone cuts do
+not. No film shows the link panel.
 
 ## What works today (2026-10-16)
 

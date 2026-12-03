@@ -10,7 +10,8 @@ import { useEffect } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { KeyboardHost } from './src/components/KeyboardHost';
-import { OverlayLayer } from './src/components/MentionOverlay';
+import { OverlayLayer, RichTextProvider } from '@sabeel-institute/app-kit/rich-text/ui';
+import { RICH_KIT } from './src/richTextKit';
 import { SafeAreaProvider, type Edge } from 'react-native-safe-area-context';
 import { sessionCan, useSession, type SessionUser } from './src/session';
 import { initErrorReporting, setErrorUser } from './src/sentry';
@@ -278,19 +279,21 @@ export default function App() {
   return (
     /* Wraps everything so KeyboardScroll receives IME insets on native; a
        no-op on web, where the browser handles this itself. */
-    <KeyboardHost>
-      <SafeAreaProvider>
-        <StatusBar style="auto" />
-        <Routes />
-      </SafeAreaProvider>
-      {/* LAST, at the root, and OUTSIDE SafeAreaProvider: the @mention popover
-          is drawn here rather than inside the editor, because every
-          react-native-web View is a stacking context and no zIndex inside a card
-          can lift it clear of the section drawn after that card. Outside the
-          provider because it is positioned in SCREEN coordinates, and an inset
-          parent would shift every one of them. See MentionOverlay.tsx. */}
-      <OverlayLayer />
-    </KeyboardHost>
+    <RichTextProvider kit={RICH_KIT}>
+      <KeyboardHost>
+        <SafeAreaProvider>
+          <StatusBar style="auto" />
+          <Routes />
+        </SafeAreaProvider>
+        {/* LAST, at the root, and OUTSIDE SafeAreaProvider: the @mention popover
+            is drawn here rather than inside the editor, because every
+            react-native-web View is a stacking context and no zIndex inside a card
+            can lift it clear of the section drawn after that card. Outside the
+            provider because it is positioned in SCREEN coordinates, and an inset
+            parent would shift every one of them. See MentionOverlay.tsx. */}
+        <OverlayLayer />
+      </KeyboardHost>
+    </RichTextProvider>
   );
 }
 

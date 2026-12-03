@@ -400,6 +400,15 @@ Tap any card to open the full view.
   one the card can actually open — it must start with `http://`, `https://` or
   `mailto:`.
 
+  To change a link, put the cursor anywhere in it, or select any part of it,
+  and tap the link button again: it opens as **Edit link**, with the link's
+  whole text and its address filled in. Change either and tap **Save link**,
+  or tap **Remove link** to keep the words without the link. Text you type
+  right before or after a link is not part of it.
+
+  On a computer, Shift+Enter starts a new line inside a paragraph. In a list
+  it starts a new item.
+
   **Pasting from elsewhere is safe and simplified.** Copy from a document or a
   web page and anything the card cannot show — headings, colours, tables,
   images — arrives as ordinary text with the bold, italics, lists and links
