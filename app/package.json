@@ -22,7 +22,7 @@
     "@react-native-async-storage/async-storage": "2.2.0",
     "@react-native-community/datetimepicker": "^9.1.0",
     "@react-native-google-signin/google-signin": "^16.1.5",
-    "@sabeel-institute/app-kit": "github:Sabeel-Institute/app-kit#a047a9a2f965cc658793c089c2fb187d660976eb",
+    "@sabeel-institute/app-kit": "github:Sabeel-Institute/app-kit#5f02ae772fda10447830e4444ce967a52104748e",
     "@sabeel/shared": "*",
     "@sentry/react": "^10.76.2",
     "@sentry/react-native": "~7.11.0",

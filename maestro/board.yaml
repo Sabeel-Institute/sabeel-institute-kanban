@@ -62,7 +62,8 @@ name: Board, card, rich text and gestures
 - tapOn: "Board notes"
 - tapOn: "Edit notes"
 - tapOn:
-    below: "Bold"
+    below:
+      id: "rich-bold"
 - inputText: "Native notes line"
 - runFlow:
     when:
@@ -87,34 +88,54 @@ name: Board, card, rich text and gestures
       SECONDS: 30
 - tapOn: "Edit description"
 - tapOn:
-    below: "Bold"
+    below:
+      id: "rich-bold"
 - inputText: "Native flow line"
-- tapOn: "Bold"
+# The editor's controls are tapped by test id: Maestro matches text without
+# regard to case, and a tap on "Bold" can land on Gboard's suggestion chip
+# "bold" instead, typing the word. Each toggle waits until the toolbar shows it.
+- tapOn:
+    id: "rich-bold"
+- extendedWaitUntil:
+    visible:
+      id: "rich-bold"
+      selected: true
+    timeout: 10000
 - inputText: " bold"
-- tapOn: "Bold"
+- tapOn:
+    id: "rich-bold"
+- extendedWaitUntil:
+    visible:
+      id: "rich-bold"
+      selected: false
+    timeout: 10000
 - inputText: " "
 # A link added at the caret, then edited: the caret at a link's end is in it,
 # and the Link button must open it as Edit link with its address and words,
 # not an empty Add a link (#172).
-- tapOn: "Link"
+- tapOn:
+    id: "rich-link"
 - assertVisible: "Add a link"
 - inputText: "https://ok.test/a"
 - tapOn:
-    below: "Text to show"
+    id: "link-text"
 - inputText: "site"
-- tapOn: "Add link"
+- tapOn:
+    id: "link-add"
 - extendedWaitUntil:
     notVisible: "Add a link"
     timeout: 10000
-- tapOn: "Link"
+- tapOn:
+    id: "rich-link"
 - assertVisible: "Edit link"
 - assertVisible: "https://ok.test/a"
 - takeScreenshot: 03a-edit-link
 - tapOn:
-    below: "Text to show"
+    id: "link-text"
 - eraseText: 10
 - inputText: "docs"
-- tapOn: "Save link"
+- tapOn:
+    id: "link-save"
 - extendedWaitUntil:
     notVisible: "Edit link"
     timeout: 10000

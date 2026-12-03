@@ -681,9 +681,12 @@ It feeds seeded markdown through Node ports of Android's `EnrichedParser.java`
 and iOS's `HtmlParser.mm` and compares, per surface, what the phone would draw
 and what an unedited save in the phone editor would store with the document
 the web draws. Run it whenever `react-native-enriched-html` or app-kit's
-converters change; app-kit's `CLAUDE.md` says how to read it. A change it calls
-safe still goes through the Native workflow (`maestro/board.yaml`) on the
-Android emulator and the iPhone simulator.
+converters change; app-kit's `CLAUDE.md` says how to read it. app-kit's CI
+runs it on every pull request, with its own browser suite and phone flows
+against a one-screen harness app on the Android emulator and the iPhone
+simulator: what the editor does is proved there, once. This app's checks are
+its wiring: `scripts/richtext-e2e.mjs` through Firestore, and
+`maestro/board.yaml` on both phones through the card screen.
 
 ## A five-minute tour
 
