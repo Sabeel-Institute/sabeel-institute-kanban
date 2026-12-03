@@ -652,7 +652,8 @@ node scripts/tutorials/publish.mjs --from <dir of films>
 #    refuses an untracked file):
 #      ### 2026-11-02 — <summary> — v0.13.0
 #      <the release notes>
-#    then the release pull request; Faisal merges it once its checks pass.
+#    then the release pull request, merged once its checks pass. Step 3
+#    reaches users: it waits for Faisal's go-ahead.
 npx sabeel-ci release 0.13.0 --notes ../v0.13.0.md
 
 # 3. Ship the merged commit from main: CI's bundle to Play, Play's APK checked
