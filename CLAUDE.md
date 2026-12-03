@@ -472,13 +472,12 @@ who has left it, "Someone". Readers show the stored name first.
   library's web build must never load: it renders through `innerHTML` and
   brings TipTap. Toolbar, mention policy and converter are shared.
   `docs/RESEARCH-RICH-TEXT.md` records why the editor is split.
-- **app-kit's `patches/` changes that library: `fromHtml` is
-  `synchronized`,** and a link's address is entity-encoded. Its Android parser keeps list state in static fields, and a
-  text view is parsed on the layout thread and the UI thread together.
-  Unpatched, five cold starts in fourteen drew a numbered list out of order
-  with phantom rows, and the editor shares the parser. The root `postinstall`
-  applies it from app-kit on install, and `app/src/richTextSeam.test.ts` fails if it did not, or
-  once upstream no longer needs it. Two more of the library's habits are
+- **The library runs as published, at the version app-kit pins (1.3.0).**
+  Its Android parser keeps list state per parse, because a text view is
+  parsed on the layout thread and the UI thread together: with that state
+  static (before 1.3.0), five cold starts in fourteen drew a numbered list
+  out of order with phantom rows. `app/src/richTextSeam.test.ts` fails if
+  that state turns static again. Two more of the library's habits are
   answered in `richDocToDisplayHtml`: it paints list markers off the canvas in
   a right-to-left paragraph, so a list holding an RTL item gets typed markers,
   and it collapses runs of spaces, so those go in as no-break spaces. Its iOS
@@ -492,7 +491,7 @@ who has left it, "Someone". Readers show the stored name first.
   be true to how it's going to be displayed"). The browser editor's HTML goes
   through `htmlToMarkdown`, where every `<p>` is a paragraph.
   The same parser keeps open tags by name, so neither writes a mark inside the
-  same mark, and returns a tapped href still escaped (`decodeDisplayHref`).
+  same mark.
 
 ## Brand, theme and UI conventions
 

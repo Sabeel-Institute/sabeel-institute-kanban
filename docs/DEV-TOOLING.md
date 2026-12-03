@@ -639,28 +639,6 @@ node scripts/tutorials/publish.mjs --from $S/films  # every film, or none
 
 Re-record a film, and publish, whenever a screen it shows changes.
 
-## Patched dependencies
-
-The patches live in app-kit (`node_modules/@sabeel-institute/app-kit/patches`),
-beside the rich text that needs them, and the root `postinstall` applies them on
-every `npm install` and `npm ci`. There is one, two changes to
-`react-native-enriched-html`'s Android parser, and `app/src/richTextSeam.test.ts`
-fails if either did not apply:
-
-- `fromHtml` becomes `synchronized`, because the parser keeps list state in
-  static fields and a text view is parsed on two threads at once.
-- `toHtml` entity-encodes a link's address. Unpatched, a `"` in it ended the
-  attribute, so a save from an Android phone stored a broken link, and `&amp;`
-  in an address came back as `&`.
-
-When the library moves, `npm install` reports a patch that no longer applies. Read
-the new parser first: if its list state is no longer static, drop that change and
-the test's assertion about the reason; if `toHtml` now escapes the address, drop
-that one. Regenerate what is left in a clone of app-kit with
-`npx patch-package react-native-enriched-html`, and move Kanban's pin. Either way, re-run the cold-start
-check on the emulator, since a warm re-open can look right with the bug intact,
-and the conformance run below.
-
 ## Rich text on the phones
 
 The phones draw a comment or description with the library's native text view
