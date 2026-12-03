@@ -453,6 +453,13 @@ the team.
 
 ## Deploy log
 
+### 2026-12-02 — Search for cards with no due date — v0.28.0
+
+- **Search finds the cards nobody has dated yet.** In Filters, open **Due between** and tap **No due date**; it shows as its own chip in the row, which you tap to take it off. Choosing a date range takes it off, and so does **Overdue**, because no card can be both.
+- The Search help film and the user manual show how. Every film's phone cut is re-recorded, so the notes icon sits where v0.27.1 put it.
+
+App only; nothing on the server changed. The version floor stays at 0.27.1: an older build has no new filter, and nothing it shows is wrong.
+
 ### 2026-11-26 — Notes icon on every phone board — v0.27.1
 
 - On a phone, the notes icon now takes the first column's left arrow on every board. On a board with notes it goes to them; on a board without any yet it opens the editor to start them. The notes icon at the bottom of the column is gone, and so is the left arrow on the first column, which did nothing there.
