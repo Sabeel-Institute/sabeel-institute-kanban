@@ -35,10 +35,18 @@ export function dateRangeSummary(from?: string, to?: string): string | undefined
   return undefined;
 }
 
+/**
+ * The due-date questions that are not a range: running late, and never given a
+ * date. One field rather than two flags because no card is both, so the two
+ * cannot both be on and leave an empty list nothing on screen explains.
+ */
+export type SearchDue = 'overdue' | 'none';
+
 export interface SearchFilters extends SearchDates {
   text: string;
   archivedOnly: boolean;
-  overdueOnly: boolean;
+  /** Overdue (the chip) or No due date (in Filters, under Due between). */
+  due: SearchDue | undefined;
   /**
    * Priorities to match ANY of — the same shape as `labelIds`.
    *
@@ -63,7 +71,7 @@ export interface SearchFilters extends SearchDates {
 export const EMPTY_SEARCH_FILTERS: SearchFilters = {
   text: '',
   archivedOnly: false,
-  overdueOnly: false,
+  due: undefined,
   priorities: [],
   labelIds: [],
   boardId: undefined,
@@ -80,11 +88,28 @@ const store = createViewStore<SearchFilters>(EMPTY_SEARCH_FILTERS);
 /** The filters right now, without subscribing. */
 export const getSearchFilters = store.get;
 
+type SearchChange = Partial<SearchFilters>;
+
+/**
+ * A change as it should land: "no due date" and a due range never stand
+ * together, since no card has both a date in the range and no date at all.
+ * Picking either drops the other, so the screen never shows two live-looking
+ * filters over a list they guarantee is empty. Overdue against No due date is
+ * the same question, answered by their sharing `due`.
+ */
+function keepDueApart(current: SearchFilters, change: SearchChange): SearchChange {
+  if (change.due === 'none') return { ...change, dueFrom: undefined, dueTo: undefined };
+  const next = { ...current, ...change };
+  if ((change.dueFrom || change.dueTo) && next.due === 'none') return { ...change, due: undefined };
+  return change;
+}
+
 /**
  * Merge a change in. Pass a FUNCTION when the new value derives from the old —
  * see `createViewStore` for why a plain object loses a rapid second tap.
  */
-export const setSearchFilters = store.set;
+export const setSearchFilters = (change: SearchChange | ((f: SearchFilters) => SearchChange)): void =>
+  store.set((f) => keepDueApart(f, typeof change === 'function' ? change(f) : change));
 
 /**
  * Clear everything that NARROWS, and leave the order alone.

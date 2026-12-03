@@ -62,6 +62,46 @@ describe('setSearchFilters', () => {
   });
 });
 
+describe('No due date against a due range', () => {
+  // No card is in both, so the store never holds both: the screen would show
+  // two live chips over a list they guarantee is empty.
+  it('picking No due date drops the range', () => {
+    setSearchFilters({ dueFrom: '2026-12-01', dueTo: '2026-12-08' });
+    setSearchFilters({ due: 'none' });
+    expect(getSearchFilters()).toMatchObject({ due: 'none', dueFrom: undefined, dueTo: undefined });
+  });
+
+  it('picking either end of the range drops No due date', () => {
+    setSearchFilters({ due: 'none' });
+    setSearchFilters({ dueTo: '2026-12-08' });
+    expect(getSearchFilters()).toMatchObject({ due: undefined, dueTo: '2026-12-08' });
+  });
+
+  it('clearing an end of the range leaves No due date on', () => {
+    setSearchFilters({ due: 'none' });
+    setSearchFilters({ dueFrom: undefined });
+    expect(getSearchFilters().due).toBe('none');
+  });
+
+  it('Overdue and No due date replace each other', () => {
+    setSearchFilters({ due: 'overdue' });
+    setSearchFilters((f) => ({ due: f.due === 'none' ? undefined : 'none' }));
+    expect(getSearchFilters().due).toBe('none');
+  });
+
+  it('Overdue keeps a due range: those can both match', () => {
+    setSearchFilters({ dueFrom: '2026-11-01' });
+    setSearchFilters({ due: 'overdue' });
+    expect(getSearchFilters()).toMatchObject({ due: 'overdue', dueFrom: '2026-11-01' });
+  });
+
+  it('an Active between range is untouched by No due date', () => {
+    setSearchFilters({ activeFrom: '2026-11-01' });
+    setSearchFilters({ due: 'none' });
+    expect(getSearchFilters().activeFrom).toBe('2026-11-01');
+  });
+});
+
 describe('toggleIn', () => {
   it('adds what is absent and removes what is present', () => {
     expect(toggleIn([], 'urgent')).toEqual(['urgent']);
@@ -79,7 +119,7 @@ describe('clearSearchFilters', () => {
   const everything = {
     text: 'x',
     archivedOnly: true,
-    overdueOnly: true,
+    due: 'overdue' as const,
     priorities: ['urgent', 'none'] as Priority[],
     labelIds: ['l1'],
     boardId: 'b1',

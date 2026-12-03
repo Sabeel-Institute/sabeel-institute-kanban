@@ -67,6 +67,8 @@ store release: no line says where the icon is, so only the picture is off.
 | Film or picture | What it lacks |
 |---|---|
 | Phone cuts of films on a board without notes | The notes icon sits in the footer, not in the first column's left arrow |
+| The Search film (`search`), both cuts | A line for **No due date** in the Filters panel (#167); the film's steps still run as they are |
+| `searchFilters-phone.png`, `searchFilters-wide.png` | The **No due date** chip at the top of the open Due between section (#167) |
 
 ## What works today (2026-10-16)
 
