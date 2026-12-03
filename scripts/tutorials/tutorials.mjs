@@ -894,10 +894,17 @@ export const TUTORIALS = [
         },
       },
       {
-        say: 'If you want to see what’s due over the next week, pick a start and end date. For work that changed recently, use Active between.',
+        say: "Under Due between, No due date finds the cards nobody's given a date yet.",
+        do: async (t) => {
+          await t.tap(t.btn('Due between'));
+          await t.tap(t.btn(/^Only cards with no due date filter/));
+        },
+      },
+      {
+        // Picking a date takes No due date off (`keepDueApart`), on camera.
+        say: 'To see what’s due over the next week, pick a start and end date instead, and No due date switches off. For work that changed recently, use Active between.',
         do: async (t) => {
           const today = todayInOrgTz();
-          await t.tap(t.btn('Due between'));
           await t.fill(t.label('Due between from'), today);
           await t.fill(t.label('Due between to'), addDays(today, 7));
         },
