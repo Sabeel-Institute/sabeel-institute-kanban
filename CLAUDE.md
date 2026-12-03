@@ -1121,8 +1121,12 @@ factory rather than being silently dropped.
 - Before ANY significant install (global/system/major framework), ask first;
   routine project-local npm deps of the locked stack are fine.
 - All repo artifacts (docs, plans, protocols) live in this repo.
-- **Deploying needs Faisal's go-ahead** (set 2026-07-25). Do everything up to and
-  including the commit, then **stop and show him what is ready**. Once he says go,
+- **Shipping to users needs Faisal's go-ahead; merging does not** (2026-12-03).
+  Once what a change does has been decided, the agent merges its pull request
+  when CI is green, here and in app-kit, and may open and merge the release
+  pull request too. It stops before `npx sabeel-ci release --ship`, the web
+  deploy, TestFlight and any backend deploy, and **shows him what is ready**.
+  Once he says go,
   ship **every** surface in one batch; never ask platform by platform. The gate
   exists because a release is only reversible *forwards*, through another release.
   The surfaces are **the backend when it changed, web hosting, the APK on the
@@ -1134,8 +1138,8 @@ factory rather than being silently dropped.
   because main takes changes only by pull request: `npx sabeel-ci release X.Y.Z
   --notes <entry>` writes the version and the iOS build number, moves the
   manual's version line and renders its PDF, adds the deploy-log entry
-  (`<entry>`, heading first) and opens the release pull request; after Faisal
-  merges it, `npx sabeel-ci release --ship` on main publishes the bundle CI
+  (`<entry>`, heading first) and opens the release pull request; once it is
+  merged and Faisal says go, `npx sabeel-ci release --ship` on main publishes the bundle CI
   built from that commit to Play internal testing (the Publish Android
   workflow), cold-starts the universal APK Play signs from it on the AVD
   (`sabeel-ci play-apk`, `sabeel-ci check-release`), and last creates the GitHub
