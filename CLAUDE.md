@@ -817,8 +817,15 @@ a new machine.
   are on.
 - Native flows: `npx sabeel-ci native-e2e` — the Maestro flows in `maestro/`
   on the emulator against the debug build, the same command the Native workflow
-  runs on main pushes, release tags and every pull request; `--ios` runs them
-  on an iPhone simulator (macOS). `docs/DEV-TOOLING.md`.
+  runs; `--ios` runs them on an iPhone simulator (macOS). Android's flows gate
+  every pull request. The iPhone's gate a release: they run on every main
+  push, and `release --ship` refuses a commit whose iPhone flows did not pass
+  there. A pull request runs them too when a native dependency moved, or with
+  the `ios` label (adding it starts them): put it on anything that changes
+  the editor, a native module or an iPhone-only layout. A failed flow runs
+  once more on its own and is reported flaky if it passes then; to try a fix
+  to one flow on one phone, `gh workflow run native.yml --ref <branch> -f
+  platform=ios -f flows=maestro/<flow>.yaml`. `docs/DEV-TOOLING.md`.
 - Android: `npx sabeel-ci emulator headless` (AVD `tb_emu`, or `SABEEL_AVD`), then
   `npm run android -w @sabeel/app`. Firebase emulators from the AVD = `10.0.2.2`.
   There are NO physical devices. **Check `emulator -accel-check` first** — see
@@ -1056,7 +1063,9 @@ and save it, and checks the saved text. It also types `@Sa` into a comment,
 picks Sara from the mention popover, and checks the posted comment reads
 `@sara` and names her as mentioned: the check `app/src/mentionSeam.test.ts`
 asks for when `react-native-enriched-html` moves, run by the Native workflow on
-the Android emulator and the iPhone simulator for every pull request.
+the Android emulator for every pull request and on the iPhone simulator for
+every main push (and on a pull request with the `ios` label, which a move of
+that library always deserves).
 
 Two checks worth running before reaching for a device at all, since they catch
 the native failures that otherwise only show up there:
@@ -1161,7 +1170,8 @@ factory rather than being silently dropped.
   Android workflow), cold-starts the universal APK Play signs from it on the AVD
   (`sabeel-ci play-apk`, `sabeel-ci check-release`), and last creates the GitHub
   release `vX.Y.Z` with that APK and the manual, which creates the tag; it
-  builds and signs nothing locally. It prints the two runs that put the same
+  builds and signs nothing locally, and it first refuses a commit whose iPhone
+  flows did not pass on main (the Native workflow). It prints the two runs that put the same
   commit on the web (`gh workflow run web-deploy.yml -f build_run_id=<the Web
   run> -f deploy=true`) and on iPhones (`gh workflow run ios.yml --ref vX.Y.Z -f
   testflight=true`). **Never hand-bump versions.** Store decisions — tracks,
