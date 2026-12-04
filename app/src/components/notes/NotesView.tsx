@@ -2,7 +2,7 @@ import { Text } from 'react-native';
 import { hasNotes, lastEditor, type BoardNotes, type NotesVersion } from '../../boardNotes';
 import { when } from '../../activityTime';
 import { ActivityActor } from '../ActivityActor';
-import { RichText } from '../RichText';
+import { RichText } from '@sabeel-institute/app-kit/rich-text/ui';
 import { Hint } from '../ui';
 
 type Members = readonly { uid: string; displayName: string }[];

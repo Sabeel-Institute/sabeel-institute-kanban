@@ -4,7 +4,7 @@
  * Both write as the person, under the same rules, so both must write the same
  * shape; a second copy of either would drift.
  */
-import { extractMentions, type MentionCandidate } from './mentions';
+import { extractMentions, type MentionCandidate } from '@sabeel-institute/app-kit/rich-text';
 import { rankBetween } from './rank';
 import type { CardDoc, CommentDoc } from './types';
 

@@ -52,7 +52,7 @@ export function AttachSheet({
       {/* Unmount-scoped: `Sheet` renders nothing while closed, so the field
           below mounts fresh on each open and the lifecycle IS the reseed. An
           effect putting the name back instead is what emptied the link dialog's
-          fields at random — see LinkSheet. */}
+          fields at random — see app-kit's LinkSheet. */}
       <AttachFields name={name ?? ''} sizeBytes={sizeBytes} onConfirm={onConfirm} />
     </Sheet>
   );

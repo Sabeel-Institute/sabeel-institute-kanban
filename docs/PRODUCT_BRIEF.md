@@ -206,7 +206,7 @@ labels/{labelId}                                 # one collection, two scopes
 cards/{cardId}                                   # TOP-LEVEL collection; keyed to a board by a FIELD
   boardId                                        # which board this card is on — client-supplied, rule-validated, changed by a cross-board move
   title, description                             # title is plain; description is MARKDOWN, five elements only
-                                                 # `packages/shared/src/richtext.ts` is the one definition
+                                                 # app-kit's `src/rich-text/core/richtext.ts` is the one definition
   columnId, rank: string
   assigneeUids: [uid, …]                         # MUST be members of boardId's board (rule-enforced)
   subscriberUids: [uid, …]                       # subscribers: every comment and change. SAME membership rule, and for a

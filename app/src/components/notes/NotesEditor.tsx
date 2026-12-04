@@ -5,7 +5,7 @@ import { NotesConflict, saveBoardNotes, type BoardNotes } from '../../boardNotes
 import type { SessionUser } from '../../session';
 import { useAction } from '../../useAction';
 import { radius, space, useTheme } from '../../theme';
-import { RichEditor } from '../RichEditor';
+import { RichEditor } from '@sabeel-institute/app-kit/rich-text/ui';
 import { Body, Button, Hint, Row } from '../ui';
 
 /**

@@ -226,6 +226,10 @@ await page.waitForFunction(
   { timeout: 15000 },
 );
 await page.keyboard.type('first');
+// No editor makes a line break inside a list item: Shift+Enter there starts
+// a new item, as Enter does (a phone editor could not keep the break).
+await page.keyboard.press('Shift+Enter');
+await page.keyboard.type('second');
 await page.getByRole('button', { name: 'Save' }).first().click();
 await page.waitForTimeout(1500);
 
@@ -233,6 +237,7 @@ const first = (await db.doc('cards/rt_c').get()).data().description;
 check('bold is stored as markdown', first.includes('**world**'), first);
 check('a literal asterisk is escaped', first.includes('\\*'), first);
 check('a bullet is stored', first.includes('- first'), first);
+check('Shift+Enter in a list item starts a new item', first.includes('- first\n- second'), first);
 check('no HTML reaches storage', !/[<>]/.test(first), first);
 
 // ---- three cycles, byte for byte ------------------------------------------
@@ -641,6 +646,82 @@ check(
   'the link is stored as markdown, over the words that were selected',
   linked.includes('[docs](https://ok.test/page)'),
   linked,
+);
+
+/*
+ * COMING BACK TO A LINK (#172). The Link button lit up inside a link and its
+ * sheet opened empty, as Add a link: nothing could change the address or the
+ * words, and confirming added a second link. A caret in the link, no
+ * selection, is how a person returns to one.
+ */
+const openLinkAtCaret = async (words) => {
+  await page.getByRole('button', { name: 'Edit description' }).click();
+  await page.waitForTimeout(700);
+  await editor.getByText(words, { exact: true }).click();
+  await page.waitForTimeout(300);
+  await page.getByRole('button', { name: 'Link', exact: true }).first().click();
+  await page.getByPlaceholder('https://…').waitFor({ timeout: 15000 });
+  await page.waitForTimeout(600);
+};
+await openLinkAtCaret('docs');
+check(
+  'a link opens as Edit link, with its address and words',
+  (await dialog.getByText('Edit link', { exact: true }).count()) === 1 &&
+    (await page.getByPlaceholder('https://…').inputValue()) === 'https://ok.test/page' &&
+    (await page.getByPlaceholder('Text to show').inputValue()) === 'docs',
+  `${await page.getByPlaceholder('https://…').inputValue()} / ${await page.getByPlaceholder('Text to show').inputValue()}`,
+);
+await page.getByPlaceholder('https://…').fill('https://ok.test/v2');
+await page.getByPlaceholder('Text to show').fill('the documents');
+await page.getByRole('button', { name: 'Save link' }).click();
+await page.getByPlaceholder('https://…').waitFor({ state: 'detached', timeout: 20000 });
+await page.getByRole('button', { name: 'Save' }).first().click();
+await page.waitForTimeout(1500);
+const edited = (await db.doc('cards/rt_c').get()).data().description;
+check(
+  'Save link changes that link in place: one link, new address and words',
+  edited === 'see the [the documents](https://ok.test/v2)',
+  edited,
+);
+
+await openLinkAtCaret('the documents');
+await page.getByRole('button', { name: 'Remove link' }).click();
+await page.getByPlaceholder('https://…').waitFor({ state: 'detached', timeout: 20000 });
+await page.getByRole('button', { name: 'Save' }).first().click();
+await page.waitForTimeout(1500);
+const unlinked = (await db.doc('cards/rt_c').get()).data().description;
+check('Remove link keeps the words and takes the link off', unlinked === 'see the the documents', unlinked);
+
+/*
+ * A LINK ADDED AT A CARET links its own words only. Typed at the caret and
+ * then toggled, it took the whole run of text around it: in "Web ·  · iPhone
+ * App", a link added between the dots underlined both dots too (#172).
+ */
+await page.getByRole('button', { name: 'Edit description' }).click();
+await page.waitForTimeout(700);
+await editor.click();
+await page.keyboard.press('Control+a');
+await page.keyboard.type('one ·  · two');
+await page.keyboard.press('End');
+for (let i = 0; i < ' · two'.length; i += 1) await page.keyboard.press('ArrowLeft');
+await page.getByRole('button', { name: 'Link', exact: true }).first().click();
+await page.getByPlaceholder('https://…').waitFor({ timeout: 15000 });
+await page.waitForTimeout(600);
+check(
+  'a caret outside any link opens Add a link',
+  (await dialog.getByText('Add a link', { exact: true }).count()) === 1,
+);
+await page.getByPlaceholder('https://…').fill('https://ok.test/mid');
+await page.getByPlaceholder('Text to show').fill('mid');
+await page.getByRole('button', { name: 'Add link' }).click();
+await page.getByPlaceholder('https://…').waitFor({ state: 'detached', timeout: 20000 });
+await page.getByRole('button', { name: 'Save' }).first().click();
+await page.waitForTimeout(1500);
+const atCaret = (await db.doc('cards/rt_c').get()).data().description;
+check(
+  'a link added at a caret links its own words, not the text around it',
+  atCaret === 'one · [mid](https://ok.test/mid) · two',
+  atCaret,
 );
 
 check('no page errors', errors.length === 0, errors.join(' | '));

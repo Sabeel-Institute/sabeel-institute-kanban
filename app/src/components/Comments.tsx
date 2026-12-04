@@ -14,9 +14,9 @@ import {
   Row,
   Spinner,
 } from './ui';
-import { RichText } from './RichText';
+import { RichText } from '@sabeel-institute/app-kit/rich-text/ui';
 import { ActivityActor } from './ActivityActor';
-import { RichEditor } from './RichEditor';
+import { RichEditor } from '@sabeel-institute/app-kit/rich-text/ui';
 import { space } from '../theme';
 import { useAction } from '../useAction';
 

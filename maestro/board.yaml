@@ -62,7 +62,8 @@ name: Board, card, rich text and gestures
 - tapOn: "Board notes"
 - tapOn: "Edit notes"
 - tapOn:
-    below: "Bold"
+    below:
+      id: "rich-bold"
 - inputText: "Native notes line"
 - runFlow:
     when:
@@ -87,10 +88,57 @@ name: Board, card, rich text and gestures
       SECONDS: 30
 - tapOn: "Edit description"
 - tapOn:
-    below: "Bold"
+    below:
+      id: "rich-bold"
 - inputText: "Native flow line"
-- tapOn: "Bold"
+# The editor's controls are tapped by test id: Maestro matches text without
+# regard to case, and a tap on "Bold" can land on Gboard's suggestion chip
+# "bold" instead, typing the word. Each toggle waits until the toolbar shows it.
+- tapOn:
+    id: "rich-bold"
+- extendedWaitUntil:
+    visible:
+      id: "rich-bold"
+      selected: true
+    timeout: 10000
 - inputText: " bold"
+- tapOn:
+    id: "rich-bold"
+- extendedWaitUntil:
+    visible:
+      id: "rich-bold"
+      selected: false
+    timeout: 10000
+- inputText: " "
+# A link added at the caret, then edited: the caret at a link's end is in it,
+# and the Link button must open it as Edit link with its address and words,
+# not an empty Add a link (#172).
+- tapOn:
+    id: "rich-link"
+- assertVisible: "Add a link"
+- inputText: "https://ok.test/a"
+- tapOn:
+    id: "link-text"
+- inputText: "site"
+- tapOn:
+    id: "link-add"
+- extendedWaitUntil:
+    notVisible: "Add a link"
+    timeout: 10000
+- tapOn:
+    id: "rich-link"
+- assertVisible: "Edit link"
+- assertVisible: "https://ok.test/a"
+- takeScreenshot: 03a-edit-link
+- tapOn:
+    id: "link-text"
+- eraseText: 10
+- inputText: "docs"
+- tapOn:
+    id: "link-save"
+- extendedWaitUntil:
+    notVisible: "Edit link"
+    timeout: 10000
 # Android's keyboard covers Save. iOS leaves it in view, and Maestro cannot
 # dismiss the native editor's keyboard there.
 - runFlow:
@@ -100,7 +148,7 @@ name: Board, card, rich text and gestures
       - hideKeyboard
 - tapOn: "Save"
 - extendedWaitUntil:
-    visible: "[\\s\\S]*Native flow line bold[\\s\\S]*"
+    visible: "[\\s\\S]*Native flow line bold docs[\\s\\S]*"
     timeout: 15000
 - takeScreenshot: 03-card-description
 

@@ -15,7 +15,7 @@ import { useAction } from '../useAction';
 import { useLayout } from '../theme/layout';
 import { radius, space, type, useTheme } from '../theme';
 import { ActivityActor } from '../components/ActivityActor';
-import { RichText } from '../components/RichText';
+import { RichText } from '@sabeel-institute/app-kit/rich-text/ui';
 import { Body, Button, Hint, IconAction, LoadError, Row, Screen, Spinner, Title } from '../components/ui';
 
 type Members = readonly { uid: string; displayName: string }[];

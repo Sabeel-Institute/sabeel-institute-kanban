@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 /**
  * THE `<mention>` SHAPE IS AN UNDOCUMENTED OUTPUT OF A NATIVE LIBRARY.
  *
- * `packages/shared/src/richtextHtml.ts` converts the native editor's mention
+ * app-kit's `src/rich-text/core/richtextHtml.ts` converts the native editor's mention
  * node back to `@handle`, and to do that it has to know that
  * `react-native-enriched-html` writes the indicator into an ATTRIBUTE rather
  * than into the element's text:
@@ -16,7 +16,7 @@ import { resolve } from 'node:path';
  * is documented; what it serialises to is not. Our converter depends on it
  * anyway, because it must.
  *
- * The unit tests in `packages/shared/test/richtextHtml.test.ts` assert the
+ * The unit tests in app-kit's `test/rich-text/core/richtextHtml.test.ts` assert the
  * conversion — but they assert it against a shape WE wrote down, so they would
  * all keep passing if the library renamed the attribute tomorrow, while
  * production silently went back to notifying nobody. That is the same failure
@@ -37,7 +37,7 @@ const ROOT = resolve(import.meta.dirname, '..', '..');
 const LIB = resolve(ROOT, 'node_modules', 'react-native-enriched-html');
 
 /** The version whose serialiser output was actually verified, on a device. */
-const VERIFIED_VERSION = '1.1.1';
+const VERIFIED_VERSION = '1.3.0';
 
 function read(rel: string): string {
   // No try/catch: a missing file MUST fail. "Cannot check" and "checked, fine"

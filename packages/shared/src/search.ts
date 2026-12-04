@@ -15,7 +15,7 @@ import type { Priority } from './types';
  * point the answer is a real search service, not a cleverer client.
  */
 
-import { toPlainText } from './richtext';
+import { toPlainText } from '@sabeel-institute/app-kit/rich-text';
 import { todayInOrgTz } from './due';
 
 export interface SearchableCard {
