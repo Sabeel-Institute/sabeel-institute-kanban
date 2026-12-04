@@ -1071,6 +1071,8 @@ async function tour(page, tag, width) {
     await page.getByRole('button', { name: 'Back' }).click();
     await page.getByTestId('help-agent').click();
     await page.getByTestId('mcp-url').waitFor({ timeout: 15000 });
+    // The players mount once the column has been measured, a pass after the page.
+    await page.getByTestId('help-film').nth(1).waitFor({ timeout: 15000 });
     const view = page.viewportSize();
     const boxes = await page.getByTestId('help-film').evaluateAll((els) =>
       els.map((e) => {
