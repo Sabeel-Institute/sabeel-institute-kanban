@@ -19,7 +19,15 @@ import { chromium } from 'playwright';
 import { todayInOrgTz } from '../packages/shared/lib/due.js';
 import { PASSWORD_SIGN_IN_EMAIL } from '../packages/shared/lib/constants.js';
 import { REPORT_TEXT_MAX } from '../packages/shared/lib/report.js';
-import { HELP_FILMS_ORIGIN, HELP_VARIANTS, HELP_VIDEOS, helpFilmUrl } from '../packages/shared/lib/help.js';
+import {
+  AGENT_FILMS,
+  HELP_FILMS_ORIGIN,
+  HELP_VARIANTS,
+  HELP_VIDEOS,
+  agentFilmUrl,
+  helpFilmUrl,
+} from '../packages/shared/lib/help.js';
+import { MCP_URL } from '../packages/shared/lib/constants.js';
 import { NOTIFY_EVENTS } from '../packages/shared/lib/notify.js';
 import { createServer } from 'node:http';
 import { spawn } from 'node:child_process';
@@ -2799,6 +2807,13 @@ try {
         }
       }
     }
+    for (const f of AGENT_FILMS) {
+      const url = agentFilmUrl(f.id);
+      const res = await fetch(url, { method: 'HEAD' }).catch((e) => String(e));
+      const path = url.slice(HELP_FILMS_ORIGIN.length);
+      if (typeof res === 'string') missingFilms.push(`${path} (unreachable: ${res})`);
+      else if (!res.ok || Number(res.headers.get('content-length') ?? '1') === 0) missingFilms.push(`${path} (${res.status})`);
+    }
     check('every film Help lists is on the films’ site', missingFilms.length === 0, missingFilms.join(', '));
     const held = [];
     let failing = false;
@@ -2842,6 +2857,49 @@ try {
       .waitFor({ timeout: 20000 })
       .then(() => true, () => false);
     check('a film that cannot be fetched says so, rather than showing an empty frame', refused);
+    await page.unroute(HELP_FILES);
+
+    // AI assistants: the MCP address, copied whole, and each assistant's
+    // recording played from its one file, with no caption track to fetch.
+    const heldAgent = [];
+    await page.route(HELP_FILES, (route) => heldAgent.push(route));
+    await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByTestId('help-agent').click();
+    const shown = await page.getByTestId('mcp-url').innerText({ timeout: 20000 });
+    check('Help shows the MCP server’s address', shown.trim() === MCP_URL, shown);
+    await page.evaluate(() => navigator.clipboard.writeText('nothing yet'));
+    await page.getByRole('button', { name: 'Copy the address' }).click();
+    const copiedNote = await page
+      .getByText('Address copied', { exact: true })
+      .waitFor({ timeout: 10000 })
+      .then(() => true, () => false);
+    const clipboard = await page.evaluate(() => navigator.clipboard.readText());
+    check('its copy icon puts exactly the address on the clipboard, and says so', copiedNote && clipboard === MCP_URL, clipboard);
+    // Each recording plays IN the page, above its steps, from its own file.
+    const recordings = await page
+      .locator('[data-testid^="agent-connect-"]')
+      .evaluateAll((els) =>
+        els.map((e) => {
+          const v = e.querySelector('[data-testid="help-video"]');
+          return {
+            id: e.getAttribute('data-testid'),
+            src: v?.getAttribute('src'),
+            track: v?.querySelector('track') ? 'track' : null,
+            stepsBelow:
+              !!v &&
+              e.querySelectorAll('[data-testid="agent-step"]').length > 0 &&
+              v.getBoundingClientRect().bottom <= e.querySelector('[data-testid="agent-step"]').getBoundingClientRect().top,
+          };
+        }),
+      );
+    check(
+      'each assistant’s recording plays in the page from its own file, no captions, its steps under it',
+      JSON.stringify(recordings) ===
+        JSON.stringify(AGENT_FILMS.map((f) => ({ id: `agent-${f.id}`, src: agentFilmUrl(f.id), track: null, stepsBelow: true }))),
+      JSON.stringify(recordings),
+    );
+    for (const route of heldAgent) await route.fulfill({ status: 404, body: '' });
     await page.unroute(HELP_FILES);
 
     // Signed out and in again: straight to the app, no rules.

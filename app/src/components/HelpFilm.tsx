@@ -15,7 +15,7 @@ export function HelpFilm({
   onError,
 }: {
   video: string;
-  captions: string;
+  captions?: string;
   /** Drawn at this size, which keeps the film's own shape — see `fit` in HelpScreen. */
   size: { width: number; height: number };
   onError: () => void;

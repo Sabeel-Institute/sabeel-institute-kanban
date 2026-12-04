@@ -58,7 +58,13 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now**: nothing. Rich text on app-kit changes no film or picture: a
+**Owed now**: the next release's **What's new** names More → Help →
+Connecting an AI assistant, which reached the website on its own, between
+releases. No film or picture: the two AI-assistant films are made by hand
+(`docs/DEV-TOOLING.md`, "The help films"), and the help pictures show the
+top of the list, which did not change.
+
+Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not
 what any of them teaches (Faisal, 2026-12-03).
 

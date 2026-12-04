@@ -1065,6 +1065,26 @@ async function tour(page, tag, width) {
       JSON.stringify(box),
     );
   });
+  // Connecting an AI assistant: the address, and each assistant's recording
+  // in the page above its steps, the column's width and no wider.
+  await visit('help-agent', async () => {
+    await page.getByRole('button', { name: 'Back' }).click();
+    await page.getByTestId('help-agent').click();
+    await page.getByTestId('mcp-url').waitFor({ timeout: 15000 });
+    const view = page.viewportSize();
+    const boxes = await page.getByTestId('help-film').evaluateAll((els) =>
+      els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { x: r.x, width: r.width, height: r.height };
+      }),
+    );
+    check(
+      `${tag} / each assistant's recording lies in the column, its own shape`,
+      boxes.length === 2 &&
+        boxes.every((b) => b.width > 200 && b.x >= 0 && b.x + b.width <= view.width + 1 && Math.abs(b.width / b.height - 848 / 460) < 0.05),
+      JSON.stringify(boxes),
+    );
+  });
 
   await visit('board', async () => {
     await nav('Boards');

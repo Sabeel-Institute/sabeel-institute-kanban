@@ -71,3 +71,36 @@ export function helpFilmFile(id: string, variant: HelpVariant, kind: 'video' | '
 export function helpFilmUrl(id: string, variant: HelpVariant, kind: 'video' | 'captions'): string {
   return `${HELP_FILMS_ORIGIN}/${helpFilmFile(id, variant, kind)}`;
 }
+
+/**
+ * THE AI-ASSISTANT FILMS, under More → Help → Connecting an AI assistant:
+ * a screen recording of connecting each assistant to Kanban, at claude.ai
+ * and at chatgpt.com, played in that page above its steps. They are recordings of another company's website, so they are
+ * not in `HELP_VIDEOS`: nothing in `scripts/tutorials` records them, they have
+ * one cut (a computer's), and their words are on screen, so they have no
+ * captions. They live on the films' site beside the others, and
+ * `scripts/tutorials/publish.mjs` sends them with the set.
+ */
+export interface AgentFilm {
+  id: string;
+  title: string;
+  summary: string;
+}
+
+export const AGENT_FILMS: readonly AgentFilm[] = [
+  { id: 'connect-claude', title: 'Connecting Claude', summary: 'Adding Sabeel Kanban to Claude, at claude.ai.' },
+  { id: 'connect-chatgpt', title: 'Connecting ChatGPT', summary: 'Adding Sabeel Kanban to ChatGPT, at chatgpt.com.' },
+];
+
+/** Their shape: the page of a computer's browser, lying down. */
+export const AGENT_FILM_ASPECT = 848 / 460;
+
+/** An AI-assistant film's file name on the films' site. */
+export function agentFilmFile(id: string): string {
+  return `${id}.mp4`;
+}
+
+/** Where an AI-assistant film is played from. */
+export function agentFilmUrl(id: string): string {
+  return `${HELP_FILMS_ORIGIN}/${agentFilmFile(id)}`;
+}

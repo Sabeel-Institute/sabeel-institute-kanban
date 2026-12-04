@@ -30,3 +30,22 @@ export async function shareLink(url: string, title: string): Promise<ShareResult
   }
   return 'unavailable';
 }
+
+/**
+ * How a page hands over an address to use elsewhere (More → Help →
+ * Connecting an AI assistant): copied, here, because the browser it is pasted into is
+ * usually this one.
+ */
+export const ADDRESS_ACTION = { icon: 'content-copy', label: 'Copy the address' } as const;
+
+export async function giveAddress(url: string): Promise<ShareResult> {
+  const clipboard = typeof navigator !== 'undefined' ? navigator.clipboard : undefined;
+  if (!clipboard?.writeText) return 'unavailable';
+  try {
+    await clipboard.writeText(url);
+    return 'copied';
+  } catch {
+    // Refused (no permission, or the page lost focus): the address stays on screen to select.
+    return 'unavailable';
+  }
+}
