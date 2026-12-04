@@ -21,3 +21,16 @@ export async function shareLink(url: string, title: string): Promise<ShareResult
   await Share.share({ message: `${title}\n${url}` });
   return 'shared';
 }
+
+/**
+ * How a page hands over an address to use elsewhere (More → Help →
+ * Connecting an AI assistant). A phone has no clipboard module here, and the address is
+ * wanted on a computer anyway, so a phone shares it: the sheet offers Copy
+ * too, and a message to yourself.
+ */
+export const ADDRESS_ACTION = { icon: 'share', label: 'Share the address' } as const;
+
+export async function giveAddress(url: string): Promise<ShareResult> {
+  await Share.share({ message: url });
+  return 'shared';
+}

@@ -36,6 +36,7 @@ export type Route =
   | { name: 'labels' }
   | { name: 'report' }
   | { name: 'help' }
+  | { name: 'helpAgent' }
   | { name: 'helpFilm'; id: string }
   | { name: 'notifications' };
 

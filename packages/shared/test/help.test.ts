@@ -1,5 +1,15 @@
 import { describe, expect, it } from 'vitest';
-import { HELP_FILMS_ORIGIN, HELP_VARIANTS, HELP_VIDEOS, helpFilmFile, helpFilmUrl } from '../src';
+import {
+  AGENT_FILMS,
+  HELP_FILMS_ORIGIN,
+  HELP_VARIANTS,
+  HELP_VIDEOS,
+  MCP_URL,
+  agentFilmFile,
+  agentFilmUrl,
+  helpFilmFile,
+  helpFilmUrl,
+} from '../src';
 
 describe('the help films', () => {
   it('are named once each', () => {
@@ -23,5 +33,21 @@ describe('the help films', () => {
     expect(helpFilmUrl('board', 'phone', 'video')).toBe(`${HELP_FILMS_ORIGIN}/board-phone.mp4`);
     expect(HELP_FILMS_ORIGIN).toMatch(/^https:\/\/[^/]+$/);
     expect(HELP_VARIANTS).toEqual(['phone', 'computer']);
+  });
+
+  // Both lists' files share one site, and one publish sends them together.
+  it('share no id or file name with the AI-assistant films', () => {
+    const ids = [...HELP_VIDEOS, ...AGENT_FILMS].map((v) => v.id);
+    expect(new Set(ids).size).toBe(ids.length);
+    for (const a of AGENT_FILMS) expect(a.id).toMatch(/^[a-z0-9]+(-[a-z0-9]+)*$/);
+    const helpFiles = HELP_VIDEOS.flatMap((v) =>
+      HELP_VARIANTS.flatMap((variant) => [helpFilmFile(v.id, variant, 'video'), helpFilmFile(v.id, variant, 'captions')]),
+    );
+    for (const a of AGENT_FILMS) expect(helpFiles).not.toContain(agentFilmFile(a.id));
+    expect(agentFilmUrl('connect-claude')).toBe(`${HELP_FILMS_ORIGIN}/connect-claude.mp4`);
+  });
+
+  it('give the MCP server’s own address', () => {
+    expect(MCP_URL).toBe('https://sabeel-institute-kanban.web.app/mcp');
   });
 });

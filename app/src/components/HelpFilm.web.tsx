@@ -17,7 +17,8 @@ export function HelpFilm({
   onError,
 }: {
   video: string;
-  captions: string;
+  /** The film's caption track; the AI-assistant films have their words on screen. */
+  captions?: string;
   /** Drawn at this size, which keeps the film's own shape — see `fit` in HelpScreen. */
   size: { width: number; height: number };
   onError: () => void;
@@ -37,13 +38,15 @@ export function HelpFilm({
     el.src = video;
     Object.assign(el.style, { width: '100%', height: '100%', display: 'block' });
     el.setAttribute('data-testid', 'help-video');
-    const track = document.createElement('track');
-    track.kind = 'captions';
-    track.label = 'English';
-    track.srclang = 'en';
-    track.src = captions;
-    track.default = true;
-    el.appendChild(track);
+    if (captions) {
+      const track = document.createElement('track');
+      track.kind = 'captions';
+      track.label = 'English';
+      track.srclang = 'en';
+      track.src = captions;
+      track.default = true;
+      el.appendChild(track);
+    }
     const fail = () => failed.current();
     el.addEventListener('error', fail);
     box.appendChild(el);

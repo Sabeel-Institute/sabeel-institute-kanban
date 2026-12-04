@@ -48,6 +48,7 @@ import { LabelsScreen } from './src/screens/LabelsScreen';
 import { StatsScreen } from './src/screens/StatsScreen';
 import { ReportScreen } from './src/screens/ReportScreen';
 import { HelpFilmScreen, HelpScreen } from './src/screens/HelpScreen';
+import { HelpAgentScreen } from './src/screens/HelpAgentScreen';
 import {
   Body,
   Card,
@@ -154,6 +155,8 @@ function renderScreen(route: Route, user: SessionUser) {
       return <ReportScreen />;
     case 'help':
       return <HelpScreen />;
+    case 'helpAgent':
+      return <HelpAgentScreen />;
     case 'helpFilm':
       return <HelpFilmScreen key={route.id} id={route.id} />;
     default:

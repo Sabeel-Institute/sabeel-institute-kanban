@@ -1,13 +1,16 @@
 /**
  * PUBLISH THE HELP FILMS to their own Hosting site (`HELP_FILMS_ORIGIN`):
- * every film's MP4 and captions, both cuts, in one deploy.
+ * every film's MP4 and captions, both cuts, and the AI-assistant films
+ * (`AGENT_FILMS`, one MP4 each, made by hand rather than recorded here), in
+ * one deploy.
  *
  *   node scripts/tutorials/publish.mjs --from <dir of films>
  *
  * Through the Firebase CLI, signed in with deploy rights on the project. A
  * Hosting deploy replaces the whole site, so it takes the WHOLE set or
- * nothing: it checks every film `HELP_VIDEOS` names is there, both cuts and
- * their captions, before it sends any of it. The site is a separate one from
+ * nothing: it checks every film `HELP_VIDEOS` and `AGENT_FILMS` name is
+ * there, both cuts and their captions where they have them, before it sends
+ * any of it. The site is a separate one from
  * the app's, so Deploy Web, which rebuilds the app's site from git, never
  * touches the films; and the films, which are not in git, never ride along
  * with the app.
@@ -21,7 +24,7 @@ import { execFileSync } from 'node:child_process';
 import { cpSync, existsSync, mkdtempSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
-import { HELP_FILMS_ORIGIN, HELP_VARIANTS, HELP_VIDEOS, helpFilmFile } from '@sabeel/shared';
+import { AGENT_FILMS, HELP_FILMS_ORIGIN, HELP_VARIANTS, HELP_VIDEOS, agentFilmFile, helpFilmFile } from '@sabeel/shared';
 
 const args = Object.fromEntries(
   process.argv.slice(2).reduce((acc, a, i, all) => (a.startsWith('--') ? [...acc, [a.slice(2), all[i + 1]]] : acc), []),
@@ -38,9 +41,12 @@ if (!PROJECT || !SITE) {
   process.exit(1);
 }
 
-const files = HELP_VIDEOS.flatMap((v) =>
-  HELP_VARIANTS.flatMap((variant) => (['video', 'captions']).map((kind) => helpFilmFile(v.id, variant, kind))),
-);
+const files = [
+  ...HELP_VIDEOS.flatMap((v) =>
+    HELP_VARIANTS.flatMap((variant) => (['video', 'captions']).map((kind) => helpFilmFile(v.id, variant, kind))),
+  ),
+  ...AGENT_FILMS.map((f) => agentFilmFile(f.id)),
+];
 const absent = files.filter((f) => !existsSync(join(FROM, f)));
 if (absent.length) {
   console.error(`not there, so nothing sent:\n  ${absent.join('\n  ')}`);

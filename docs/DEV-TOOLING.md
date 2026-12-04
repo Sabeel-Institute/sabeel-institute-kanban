@@ -651,6 +651,19 @@ node scripts/tutorials/publish.mjs --from $S/films  # every film, or none
 
 Re-record a film, and publish, whenever a screen it shows changes.
 
+**The AI-assistant films** (`AGENT_FILMS`, played in More → Help →
+Connecting an AI assistant above each assistant's steps) are not recorded
+here: they are screen recordings of connecting Claude at
+claude.ai and ChatGPT at chatgpt.com, edited by hand with ffmpeg. Each is cut
+to the connecting, cropped to the page (no tabs, bookmarks or taskbar), with
+every name, account, recent chat and other connector blurred and the steps
+written on screen, silent, one computer cut, no captions: H.264 High at level
+4.1, `-tune animation -preset slower -crf 24`, 24 frames a second. They sit
+beside the others on the films' site, as `<id>.mp4`, and `publish.mjs` takes
+them with the set, so a publish needs both files in its folder. Remake one
+when either site changes the steps it shows; the steps written on the Help
+page (`HelpAgentScreen.tsx`) follow the film.
+
 ## Rich text on the phones
 
 The phones draw a comment or description with the library's native text view

@@ -847,6 +847,22 @@ screen.
 The films show a made-up institute, not your boards, and they play over the
 internet, so on a slow connection give one a moment to start.
 
+### Connecting an AI assistant
+
+**More → Help → Connecting an AI assistant**, at the foot of the list, sets
+up Claude, ChatGPT or another AI assistant to work in Kanban for you: find
+cards, add and change them, and comment. The assistant acts as you and can do
+only what you can, and a robot beside your name marks each change it makes.
+Administrators, organizers and board owners can connect one.
+
+The page shows the address an assistant connects to. In a browser the
+**copy** icon beside it copies it; on a phone the **share** icon sends it,
+since you set the assistant up on a computer, at claude.ai or chatgpt.com.
+Below the address, Claude and ChatGPT each have a short silent recording of
+the connecting, with the steps written under it, so you can read them while
+it plays. Any other assistant that can add an MCP server connects to the same
+address.
+
 ## 1.12 Signing out
 
 **More → Sign out** (in the navigation bar). Signing out clears your session on
@@ -1271,6 +1287,10 @@ history there is; only the current day is worked out live.
 **…see how something is done?**
 **More → Help**, and pick the film. Each one comes as it looks on a phone and on
 a computer.
+
+**…let Claude or ChatGPT work on my boards?**
+**More → Help → Connecting an AI assistant**: copy the address, then follow
+the steps for your assistant on a computer.
 
 **…get in for the first time?**
 Sign in with your @oursabeel.com Google account, then wait on the approval screen

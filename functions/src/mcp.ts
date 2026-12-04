@@ -47,6 +47,7 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import {
   FIREBASE_WEB_CONFIG,
+  MCP_ACCESS_MESSAGE,
   NOTES_DOC_ID,
   bucketFor,
   filterCards,
@@ -67,7 +68,7 @@ import { appUrl, boardLink, cardLink, RICH_TEXT_HELP, type McpActor, type WriteB
 import { registerBoardWrites } from './mcpBoardTools';
 import { registerCardWrites } from './mcpCardTools';
 import { registerAttachmentTools } from './mcpAttachmentTools';
-import { mcpAccessMessage, mcpAccount } from './mcpAccess';
+import { mcpAccount } from './mcpAccess';
 
 /** The response `onRequest` hands its handler. */
 type Response = Parameters<Parameters<typeof onRequest>[0]>[1];
@@ -259,7 +260,7 @@ $('copy').onclick = async () => {
     page(
       'Connect your agent to the kanban',
       `<div id="signin"><p><b>${esc(r.name)}</b> is asking to use Sabeel Kanban as you: to see your boards and cards, find what is waiting on you, and make changes to boards, cards, comments and files you can manage.</p>
-<p class="hint">${mcpAccessMessage} Once connected, the agent uses your existing Kanban permissions. Sign in with your Sabeel Institute Google account.</p>
+<p class="hint">${MCP_ACCESS_MESSAGE} Once connected, the agent uses your existing Kanban permissions. Sign in with your Sabeel Institute Google account.</p>
 <button id="go">Sign in with Google</button><p id="msg" class="hint err"></p></div>
 <div id="done" hidden><p>You're signed in. One last step, depending on where your agent runs:</p>
 <div id="here"><p class="hint"><b>Your agent is on this device:</b></p><a id="back" class="btn">Return to my agent</a></div>

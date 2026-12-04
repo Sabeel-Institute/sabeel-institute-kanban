@@ -61,6 +61,13 @@ export function HelpScreen() {
           ))}
         </Fragment>
       ))}
+      <Heading>AI assistants</Heading>
+      <SheetOption
+        testID="help-agent"
+        label="Connecting an AI assistant"
+        detail="Letting Claude or ChatGPT work on your boards: the steps, and a recording of each."
+        onPress={() => nav.push({ name: 'helpAgent' })}
+      />
     </Screen>
   );
 }

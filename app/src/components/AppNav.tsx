@@ -105,6 +105,7 @@ export function AppNav({
         active === 'labels' ||
         active === 'report' ||
         active === 'help' ||
+        active === 'helpAgent' ||
         active === 'helpFilm'
       }
       onPress={() => setMenuOpen(true)}

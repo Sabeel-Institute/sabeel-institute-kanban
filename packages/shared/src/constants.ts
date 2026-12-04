@@ -224,6 +224,17 @@ export const PRIVACY_URL = `${WEB_APP_ORIGIN}/privacy`;
 export const SUPPORT_URL = `${WEB_APP_ORIGIN}/support`;
 export const GET_APP_URL = `${WEB_APP_ORIGIN}/get-app`;
 
+/**
+ * The address an AI assistant connects to: the MCP server
+ * (functions/src/mcp.ts), served on the app's own domain through a Hosting
+ * rewrite. More → Help → Connecting an AI assistant shows it, and llms.txt states it.
+ */
+export const MCP_URL = `${WEB_APP_ORIGIN}/mcp`;
+
+/** Who may connect one: said on the server's sign-in page and in Help. */
+export const MCP_ACCESS_MESSAGE =
+  'Kanban MCP is available to active administrators, organizers, and board owners.';
+
 export const GOOGLE_WEB_CLIENT_ID =
   '826656438175-if1oi85tn29orcmkaenlsg9r7eca9nha.apps.googleusercontent.com';
 
