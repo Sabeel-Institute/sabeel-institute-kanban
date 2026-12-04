@@ -45,10 +45,9 @@ The order, at the end, against a fresh `scripts/dev.sh web` seed:
    other words), record every film listed below, both cuts, and publish the
    set (`docs/DEV-TOOLING.md`, "The help films"). Take each film off the list
    as the set is published.
-2. **Manual pictures.** `node scripts/manual-shots.mjs` with no arguments, so
-   every picture is retaken from the same seed. Look at each one, and keep
-   only those that show a real change: the rest move only by dates, times and
-   the build stamp.
+2. **Manual pictures**, when any is owed. `node scripts/manual-shots.mjs`
+   with no arguments, so every picture is retaken from the same seed. Keep
+   only those owed: the rest move only by dates, times and the build stamp.
 3. **The PDF.** `npx sabeel-ci render-manual`, last, after the pictures, and
    read it: the PDF's Markdown renderer is python-markdown, which draws a list
    item that follows a paragraph line with no blank line between them as text
@@ -59,11 +58,9 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now** (rich text on app-kit): a browser draws a full blank line
-between paragraphs, as the phones do, so every computer cut that shows a
-description, comment or notes with more than one paragraph (the card and notes
-films at least), and the manual pictures of them, change. The phone cuts do
-not. No film shows the link panel.
+**Owed now**: nothing. Rich text on app-kit changes no film or picture: a
+browser's blank line between paragraphs and the link panel's rules are not
+what any of them teaches (Faisal, 2026-12-03).
 
 ## What works today (2026-10-16)
 
