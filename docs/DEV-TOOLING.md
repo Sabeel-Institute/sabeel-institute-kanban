@@ -521,20 +521,32 @@ Sabeel app. On iOS a pressable card's texts are one accessibility label and
 Maestro matches a label whole, so texts inside a card or a row are matched as
 part of one (`"Fundraising 2026[\s\S]*"`).
 
-**Two narrow retries**, each logged loudly: a debug build sometimes dies in
-React Native's `MountingCoordinator::pullTransaction` as it loads from Metro
-(never a release build), and Maestro's iOS driver sometimes loses an element it
-is snapshotting and reports the device unreachable. When the device log or the
-report shows exactly that, the flows run once more and the first try's log is
-kept; any other failure stands. A failed run also keeps Maestro's view of the
-screen (`logs/hierarchy-at-failure.json`), the labels to match against.
+**A failed flow runs once more, on its own,** before the run fails, along
+with any flow a run that ended early never reached. A tap that lost a race
+with an animation, a debug build that died in React Native's
+`MountingCoordinator::pullTransaction` as it loaded from Metro, or Maestro's
+iOS driver losing an element passes then: the run passes and names the flow
+flaky (`shots/native/flaky.txt`, and a warning on the GitHub job). A broken
+screen fails both times. The second try's report and screens are
+`report-retry.xml` and `retry/`; the first try's logcat is
+`logs/logcat-first-try.txt`, and Maestro's view of the screen is kept from
+each failure (`logs/hierarchy-at-first-failure.json`,
+`logs/hierarchy-at-failure.json`), the labels to match against. A flaky
+flow is a flow to fix, not one to leave: wait for what the tap needs
+(`ci-tools/tap-until.yaml`) rather than adding retries inside it.
 
 The **Native** workflow runs the same command on GitHub's emulator
-(`sabeel-ci ci-avd`) on every main push, every release tag, every pull
-request to main, and by hand, and keeps
-`shots/native/` as the `native-<sha>` artifact. Its `ios` job runs `--ios` on a
-macOS runner for release tags, pull requests and by hand, and keeps the same
-folder as `native-ios-<sha>`.
+(`sabeel-ci ci-avd`) on every main push, every pull request to main, and by
+hand, and keeps `shots/native/` as the `native-<sha>` artifact. Its `ios` job
+runs `--ios` on a macOS runner on every main push, which is the release gate
+(`release --ship` refuses a commit whose iPhone flows did not pass), and on a
+pull request only when a native dependency moved or it has the `ios` label;
+it keeps the same folder as `native-ios-<sha>`. A release's own pull request
+and a documentation-only one run neither. To try one flow on one phone:
+
+```sh
+gh workflow run native.yml --ref <branch> -f platform=ios -f flows=maestro/board.yaml
+```
 
 ### Screenshots for the user manual
 

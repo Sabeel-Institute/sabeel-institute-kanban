@@ -632,7 +632,9 @@ minor * 1000 + patch` (0.12.2 is 12002), and each version must be above main's
 and every released tag's.
 
 ```sh
-# 0. CI green on main; the AVD free for the release check (--ship boots it).
+# 0. CI green on main, and the Native workflow's iPhone flows passed on the
+#    commit (--ship waits for them and refuses it otherwise); the AVD free for
+#    the release check (--ship boots it).
 
 # 1. Backend, when functions, rules or indexes changed, BEFORE the clients that
 #    need it. Indexes first; a deploy-log entry that needs another order (such as
