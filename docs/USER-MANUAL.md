@@ -1464,9 +1464,30 @@ stay.
 | Text you underlined loses its underline | Cards hold bold, italic, lists and links — underline is not one of them, and a keyboard shortcut can set it even though no button offers it | Use **bold** or *italic* instead |
 | Pasted text lost its headings or colours | Only the five formatting options survive a paste — but every word does | Nothing to do; reformat the parts you want bold or bulleted |
 
+# Appendix — What's new
+
+The changes you would notice, newest release first. Fixes for things that
+looked or behaved wrong are listed too, so you know a problem you met is gone.
+
+## 0.29.0 — December 2026
+
+- **Editing a link works like Google Docs.** Put the cursor in a link, right
+  beside it, or select part of it, and tap the link button: it opens as
+  **Edit link** with the whole link. Selecting across several links joins
+  them into one. **Remove link** keeps the words.
+- **On the website**, paragraphs in a description, comment or the board's
+  notes are separated by a blank line, as they are on phones. In a list,
+  **Shift+Enter** starts a new item.
+- **On an iPhone**: tapping near the edge of a text box starts typing in it;
+  typing on the empty line under a list no longer turns it into a bullet; and
+  the link button opens **Edit link** on a link that comes after a list.
+
+---
+
 *Manual source: `docs/USER-MANUAL.md`. Its images live in `docs/manual/img/` and
 are regenerated from the seeded dev stack by `node scripts/manual-shots.mjs`
 (every one except `pending.png`, which needs an unapproved account; `rules.png`
 is taken by withdrawing a seeded account's acceptance first). The PDF is
-built from the markdown by `npx sabeel-ci render-manual`. When the app
-changes, update all three in the same batch — text, images, PDF.*
+built from the markdown by `npx sabeel-ci render-manual`. When what a screen
+does changes, update the text with it, and the pictures and PDF at the
+release.*

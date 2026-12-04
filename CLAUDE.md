@@ -1108,20 +1108,26 @@ factory rather than being silently dropped.
   release rather than being noticed afterwards. It is the release notes (the
   release pull request and the GitHub release take their title and text from
   it) and the only record of why.
-- **The user manual is part of the app.** A change to any screen means
-  `docs/USER-MANUAL.md` in the same change, and a generator for any new picture
-  in `scripts/manual-shots.mjs`; an image with no generator goes stale
-  unnoticed. The pictures (`node scripts/manual-shots.mjs`) and the PDF (`npx
-  sabeel-ci render-manual`, needs `uv` and `google-chrome`) are taken ONCE per
-  release, at the end, right before it goes to the stores (Faisal,
-  2026-11-16): retaking them per change is wasted while later changes move
-  the same screens. `docs/PHASE_STATUS.md` § Before the next store release
-  lists what is owed. Never let the manual lag a release.
+- **The user manual is part of the app.** A change to what a screen does
+  or how it is used means `docs/USER-MANUAL.md` in the same change, and a
+  generator for any new picture in `scripts/manual-shots.mjs`; an image with
+  no generator goes stale unnoticed. A picture is retaken only when what it
+  teaches changes (a new or moved control, a new step), never for a bug fix,
+  cosmetic ones included, unless it showed the bug (Faisal, 2026-12-03).
+  Pictures (`node scripts/manual-shots.mjs`) are taken ONCE per release, at
+  the end, right before it goes to the stores (Faisal, 2026-11-16); the PDF
+  (`npx sabeel-ci render-manual`, needs `uv` and `google-chrome`) is rendered
+  by `npx sabeel-ci release`. `docs/PHASE_STATUS.md` § Before the next store
+  release lists what is owed. The manual ends with **What's new**, the
+  user-facing changes of each release in plain words, newest first: every
+  release adds its entry with its deploy-log entry. Never let the manual lag
+  a release.
 - **So are the help films** (More → Help): one short narrated film per thing
   people do, in a phone cut and a computer cut, listed once in `HELP_VIDEOS`
   (`@sabeel/shared`) and scripted in `scripts/tutorials/tutorials.mjs`. A
-  change to a screen a film shows means re-recording that film and publishing
-  the set (`docs/DEV-TOOLING.md`, "The help films"). The films live on their
+  change to what a film teaches means re-recording that film and publishing
+  the set, never a bug fix unless the film showed the bug (Faisal,
+  2026-12-03) (`docs/DEV-TOOLING.md`, "The help films"). The films live on their
   own public Hosting site, never in git, and show the guide world only — no
   real board, card or person. Their narration is a colleague talking you
   through the screen, never labels read out. Films are recorded ONCE per
