@@ -453,6 +453,15 @@ the team.
 
 ## Deploy log
 
+### 2026-12-03 — Rich text from app-kit — v0.29.0
+
+- **Editing a link works like Google Docs.** Put the cursor in a link, right beside it, or select part of it, and tap the link button: it opens as **Edit link** with the whole link. Selecting across several links joins them into one, and **Remove link** keeps the words.
+- **On the website**, paragraphs in a description, comment or the board's notes are separated by a blank line, as they are on phones. In a list, **Shift+Enter** starts a new item.
+- **On an iPhone**: tapping near the edge of a text box starts typing in it; typing on the empty line under a list no longer turns it into a bullet; and the link button opens **Edit link** on a link that comes after a list.
+- The user manual ends with **What's new**, these notes for each release in plain words.
+
+Rich text (the stored format, both editors and the display) now comes from the institute's shared `app-kit`, which the LMS uses too, and the phone editor library is at 1.3.0. Deploy the functions with the web: the agent tools and notification text use the same code. The rules do not change. The version floor stays at 0.27.1: an older build still works, without these fixes.
+
 ### 2026-12-02 — Search for cards with no due date — v0.28.0
 
 - **Search finds the cards nobody has dated yet.** In Filters, open **Due between** and tap **No due date**; it shows as its own chip in the row, which you tap to take it off. Choosing a date range takes it off, and so does **Overdue**, because no card can be both.
