@@ -710,7 +710,7 @@ async function rulesScreen(page, tag, width) {
 }
 
 // ---- The tour --------------------------------------------------------------
-const SCREENS = 43;
+const SCREENS = 44;
 
 /**
  * Text that does not reach the brand's contrast against what it is drawn on:
