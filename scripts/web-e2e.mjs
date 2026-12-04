@@ -2877,6 +2877,7 @@ try {
     const clipboard = await page.evaluate(() => navigator.clipboard.readText());
     check('its copy icon puts exactly the address on the clipboard, and says so', copiedNote && clipboard === MCP_URL, clipboard);
     // Each recording plays IN the page, above its steps, from its own file.
+    await page.getByTestId('help-video').nth(1).waitFor({ state: 'attached', timeout: 20000 });
     const recordings = await page
       .locator('[data-testid^="agent-connect-"]')
       .evaluateAll((els) =>
