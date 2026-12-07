@@ -58,11 +58,7 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now**: the next release's **What's new** names More → Help →
-Connecting an AI assistant, which reached the website on its own, between
-releases. No film or picture: the two AI-assistant films are made by hand
-(`docs/DEV-TOOLING.md`, "The help films"), and the help pictures show the
-top of the list, which did not change.
+**Owed now**: nothing.
 
 Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not
@@ -458,6 +454,13 @@ the team.
 ---
 
 ## Deploy log
+
+### 2026-12-07 — Connecting an AI assistant, on the phones — v0.30.0
+
+- **Connecting an AI assistant**: More → Help has a page for letting Claude or ChatGPT work on your boards. It gives the address to copy (to share, on a phone), and for each assistant a short recording of connecting it, with the steps written under it so you can follow along while it plays. The website has had it since 2026-12-04; this brings it to Android and iPhone.
+- **Mark all read** no longer fails when one of your alerts was already dismissed, in another tab or on another device. It marks everything else read.
+
+App only; nothing on the server changes. The recordings stream from the help films site, where they are already published. The version floor stays at 0.27.1: an older build still works, without the new page.
 
 ### 2026-12-03 — Rich text from app-kit — v0.29.0
 
