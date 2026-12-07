@@ -1964,7 +1964,65 @@ try {
   await sara.screenshot({ path: join(SHOTS, 'p10-notify-settings-light.png'), fullPage: true });
 
   await sara.getByRole('button', { name: 'Inbox' }).click();
+
+  // ---- Mark all read, with an entry already gone (#184) -------------------
+  // The list on screen can be behind the server: a dismiss is a transaction,
+  // so its row stays until the listener hears of the delete, and an entry
+  // dismissed in another tab stays until this one does. Mark all read must
+  // mark what is left, not refuse every entry for the one that is gone.
+  // Posed by holding this page's listener (a fresh Listen channel, after a
+  // drop) while the entry is deleted under it, so the row is still drawn.
+  const inboxState = async () =>
+    adminJson(`
+      const uid = (await db.collection('users').where('email', '==', 'sara@oursabeel.com').get()).docs[0].id;
+      const inbox = await db.collection('users').doc(uid).collection('notifications').get();
+      const user = await db.collection('users').doc(uid).get();
+      console.log(JSON.stringify({
+        uid,
+        unread: inbox.docs.filter((d) => d.data().read !== true).sort((a, b) => b.data().at - a.data().at)
+          .map((d) => ({ id: d.id, text: d.data().text })),
+        count: user.data().unreadNotifCount ?? 0,
+      }));
+    `);
+  await sara.getByText('· unread', { exact: false }).first().waitFor({ timeout: 20000 });
+  const before = await inboxState();
+  check(
+    'sara has two unread alerts or more, so one can go and one stay',
+    before.unread.length >= 2,
+    `${before.unread.length} unread`,
+  );
+  const gone = before.unread[0];
+  const LISTEN = '**/google.firestore.v1.Firestore/Listen/channel**';
+  const heldListen = [];
+  await sara.route(LISTEN, (route) => heldListen.push(route));
+  await sara.context().setOffline(true);
+  await sara.context().setOffline(false);
+  const deadline = Date.now() + 20000;
+  while (heldListen.length === 0 && Date.now() < deadline) await sara.waitForTimeout(100);
+  check('the inbox listener is held', heldListen.length > 0);
+  await adminRun(`
+    await db.collection('users').doc('${before.uid}').collection('notifications').doc('${gone.id}').delete();
+  `);
+  const stillDrawn = await sara
+    .getByRole('button', { name: `Mark read: ${gone.text}` })
+    .first()
+    .isVisible()
+    .catch(() => false);
+  check('the deleted alert is still drawn, so the list is behind', stillDrawn);
   await sara.getByRole('button', { name: 'Mark all read' }).click();
+  let after = await inboxState();
+  for (let end = Date.now() + 20000; after.unread.length > 0 && Date.now() < end; ) {
+    await sara.waitForTimeout(250);
+    after = await inboxState();
+  }
+  check(
+    'mark all read marks the rest when one alert is already gone',
+    after.unread.length === 0 && after.count === 0,
+    JSON.stringify(after),
+  );
+  await sara.unroute(LISTEN);
+  for (const route of heldListen) await route.abort().catch(() => {});
+
   // Wait for the marker to GO, rather than sleeping and hoping it has. A fixed
   // sleep is a race with a nicer face on it.
   const stillUnread = await sara
