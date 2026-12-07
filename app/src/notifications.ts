@@ -181,24 +181,34 @@ async function markUnreadById(uid: string, notifId: string): Promise<void> {
 }
 
 /**
- * Mark everything read in one batch, and zero the badge.
+ * Mark everything read, and zero the badge.
  *
- * The badge goes to 0 rather than down by `unread.length`: the inbox is capped
- * at 50, so if more than that were ever unread the extras are not in `items` and
- * a relative decrement would leave a badge pointing at entries nobody can reach.
- * "Read everything" means the badge is empty.
+ * A transaction that reads each entry first, because the list on screen can
+ * be behind the server: a dismiss is a transaction, so its row stays drawn
+ * until the listener hears of the delete, and so does an entry dismissed in
+ * another tab. An update of a deleted entry is refused by the rules, and in a
+ * batch that refusal took every other entry with it (#184). Only entries that
+ * still exist and are unread are written.
+ *
+ * The badge goes to 0 rather than down by the number marked: the inbox is
+ * capped at 50, so if more than that were ever unread the extras are not in
+ * `items` and a relative decrement would leave a badge pointing at entries
+ * nobody can reach. "Read everything" means the badge is empty.
  */
 export async function markAllRead(
   user: SessionUser,
   items: readonly InboxItem[],
 ): Promise<void> {
-  const unread = items.filter((i) => !i.read);
-  const batch = writeBatch(db);
-  for (const i of unread) {
-    batch.update(doc(db, 'users', user.uid, 'notifications', i.id), { read: true });
-  }
-  batch.update(doc(db, 'users', user.uid), { unreadNotifCount: 0 });
-  await batch.commit();
+  const refs = items
+    .filter((i) => !i.read)
+    .map((i) => doc(db, 'users', user.uid, 'notifications', i.id));
+  await runTransaction(db, async (tx) => {
+    const snaps = await Promise.all(refs.map((ref) => tx.get(ref)));
+    for (const snap of snaps) {
+      if (snap.exists() && snap.data().read !== true) tx.update(snap.ref, { read: true });
+    }
+    tx.update(doc(db, 'users', user.uid), { unreadNotifCount: 0 });
+  });
 }
 
 /**
