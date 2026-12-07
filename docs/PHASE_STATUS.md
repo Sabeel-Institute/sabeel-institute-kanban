@@ -459,6 +459,13 @@ the team.
 
 ## Deploy log
 
+### 2026-12-07 — Connecting an AI assistant, on the phones — v0.30.0
+
+- **Connecting an AI assistant**: More → Help has a page for letting Claude or ChatGPT work on your boards. It gives the address to copy (to share, on a phone), and for each assistant a short recording of connecting it, with the steps written under it so you can follow along while it plays. The website has had it since 2026-12-04; this brings it to Android and iPhone.
+- **Mark all read** no longer fails when one of your alerts was already dismissed, in another tab or on another device. It marks everything else read.
+
+App only; nothing on the server changes. The recordings stream from the help films site, where they are already published. The version floor stays at 0.27.1: an older build still works, without the new page.
+
 ### 2026-12-03 — Rich text from app-kit — v0.29.0
 
 - **Editing a link works like Google Docs.** Put the cursor in a link, right beside it, or select part of it, and tap the link button: it opens as **Edit link** with the whole link. Selecting across several links joins them into one, and **Remove link** keeps the words.
