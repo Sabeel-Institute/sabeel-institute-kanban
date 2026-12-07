@@ -1489,6 +1489,16 @@ stay.
 The changes you would notice, newest release first. Fixes for things that
 looked or behaved wrong are listed too, so you know a problem you met is gone.
 
+## 0.30.0 — December 2026
+
+- **Connecting an AI assistant.** More → Help has a page for letting Claude
+  or ChatGPT work on your boards. It gives the address to copy (to share, on
+  a phone), and for each assistant a short recording of connecting it, with
+  the steps written under it so you can follow along while it plays.
+- **Mark all read** no longer fails when one of your alerts was already
+  dismissed, in another tab or on another device. It marks everything else
+  read.
+
 ## 0.29.0 — December 2026
 
 - **Editing a link works like Google Docs.** Put the cursor in a link, right
