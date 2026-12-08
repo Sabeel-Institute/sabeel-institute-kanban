@@ -81,20 +81,25 @@ export function Sheet({
    * UIKit drops a presentation made before then without a word: the photo
    * library and the file picker, started in the same tick as closing the
    * attach sheet, never appeared, and their promises never settled (#191).
-   * iOS and the web report the end of the fade; Android's Modal reports
-   * nothing, and a picker there is an Activity a closing dialog does not
-   * block, so on Android it is called as soon as the sheet is hidden.
+   * So on iOS a sheet given this stays mounted while hidden, and this is
+   * the Modal's onDismiss, after the fade. Everywhere else the sheet goes at
+   * once, as every sheet does, and this is called as it hides: a picker on
+   * Android is an Activity a closing dialog does not block, and on the web a
+   * hidden Modal kept mounted stays drawn over the next screen while it
+   * fades, which doubled every control a sheet shares with the screen after.
    */
   onDismissed?: () => void;
   children: ReactNode;
 }) {
   const t = useTheme();
   const keyboard = useKeyboardHeight();
+  const waitForFade = Platform.OS === 'ios' && onDismissed !== undefined;
   const wasVisible = useRef(visible);
   useEffect(() => {
-    if (Platform.OS === 'android' && wasVisible.current && !visible) onDismissed?.();
+    if (!waitForFade && wasVisible.current && !visible) onDismissed?.();
     wasVisible.current = visible;
-  }, [visible, onDismissed]);
+  }, [visible, waitForFade, onDismissed]);
+  if (!visible && !waitForFade) return null;
   const close = () => {
     if (!busy) onClose();
   };
@@ -105,7 +110,7 @@ export function Sheet({
       transparent
       animationType="fade"
       onRequestClose={close}
-      onDismiss={onDismissed}
+      onDismiss={waitForFade ? onDismissed : undefined}
       statusBarTranslucent
     >
       {/*
