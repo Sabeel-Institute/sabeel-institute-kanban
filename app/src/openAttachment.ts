@@ -2,7 +2,7 @@ import { Platform } from 'react-native';
 import * as FileSystem from 'expo-file-system/legacy';
 import * as IntentLauncher from 'expo-intent-launcher';
 import { isAvailableAsync, shareAsync } from 'expo-sharing';
-import { attachmentCacheName } from '@sabeel/shared';
+import { attachmentCachePath } from '@sabeel/shared';
 import type { Untimed } from './slowWrites';
 
 /**
@@ -72,7 +72,10 @@ export async function openAttachment(
   untimed: Untimed,
 ): Promise<void> {
   const url = await getUrl();
-  const target = `${FileSystem.cacheDirectory ?? ''}${attachmentCacheName(file.id, file.name)}`;
+  const path = attachmentCachePath(file.id, file.name);
+  const target = `${FileSystem.cacheDirectory ?? ''}${path}`;
+  // Both platforms refuse a download into a directory that does not exist.
+  await FileSystem.makeDirectoryAsync(target.slice(0, target.lastIndexOf('/')), { intermediates: true });
   await untimed(() => FileSystem.downloadAsync(url, target));
 
   if (Platform.OS !== 'android') {

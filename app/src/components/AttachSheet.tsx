@@ -11,7 +11,7 @@
  *
  * The EXTENSION is not editable, and that is not tidiness either: it is what the
  * row shows as the file's kind, what the browser downloads the file as, what
- * `attachmentCacheName` writes to disk on Android, and what `ACTION_VIEW` and the
+ * `attachmentCachePath` writes to disk on a phone, and what `ACTION_VIEW` and the
  * share sheet read to pick a viewer. Editing it away would produce an unopenable
  * file that still looked fine in the list.
  *

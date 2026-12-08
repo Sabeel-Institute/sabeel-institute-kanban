@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import {
-  attachmentCacheName,
+  attachmentCachePath,
   attachmentKind,
   attachmentStoragePath,
   contentDispositionFor,
@@ -152,20 +152,43 @@ describe('formatBytes', () => {
   });
 });
 
-describe('attachmentCacheName', () => {
-  it('is unique per attachment even when two files share a name', () => {
+describe('attachmentCachePath', () => {
+  const file = (path: string) => decodeURIComponent(path.split('/')[1]!);
+  const bytes = (text: string) => new TextEncoder().encode(text).length;
+
+  it('keeps two files of one name apart, in a directory per attachment', () => {
     // Two camera photos in the same minute genuinely produce the same name.
-    const a = attachmentCacheName('idAAA', 'photo-2026-07-27-1432.jpg');
-    const b = attachmentCacheName('idBBB', 'photo-2026-07-27-1432.jpg');
-    expect(a).not.toBe(b);
-    expect(a.endsWith('.jpg')).toBe(true);
-    expect(b.endsWith('.jpg')).toBe(true);
+    const a = attachmentCachePath('idAAA', 'photo-2026-07-27-1432.jpg');
+    const b = attachmentCachePath('idBBB', 'photo-2026-07-27-1432.jpg');
+    expect(a).toBe('idAAA/photo-2026-07-27-1432.jpg');
+    expect(b).toBe('idBBB/photo-2026-07-27-1432.jpg');
   });
 
-  it('keeps the name filesystem-safe and never empty', () => {
-    expect(attachmentCacheName('id1', '../../etc/passwd')).not.toContain('/');
-    expect(attachmentCacheName('id1', '')).toBe('id1-file');
-    expect(attachmentCacheName('id1', 'ملف.pdf')).toMatch(/^id1-/);
+  it('names the file as the person did, non-Latin letters and spaces included (#193)', () => {
+    expect(file(attachmentCachePath('id1', 'ملف التبرعات.pdf'))).toBe('ملف التبرعات.pdf');
+    expect(file(attachmentCachePath('id1', 'Budget (final) 2026.xlsx'))).toBe('Budget (final) 2026.xlsx');
+    // percent-encoded, so the whole is a valid file:// URI
+    expect(attachmentCachePath('id1', 'a b.pdf')).toBe('id1/a%20b.pdf');
+  });
+
+  it('leaves the attachment directory for nothing', () => {
+    expect(attachmentCachePath('id1', '../../etc/passwd').split('/')).toHaveLength(2);
+    expect(file(attachmentCachePath('id1', '../../etc/passwd'))).not.toContain('/');
+    expect(file(attachmentCachePath('id1', '..'))).toBe('file');
+    expect(file(attachmentCachePath('id1', '.'))).toBe('file');
+    expect(file(attachmentCachePath('id1', ''))).toBe('file');
+  });
+
+  it("fits a filename's byte limit, cutting whole characters and keeping the extension", () => {
+    const arabic = file(attachmentCachePath('id1', 'م'.repeat(250) + '.pdf'));
+    expect(bytes(arabic)).toBeLessThanOrEqual(200);
+    expect(arabic.endsWith('.pdf')).toBe(true);
+    expect(arabic).toMatch(/^م+\.pdf$/);
+    const emoji = file(attachmentCachePath('id1', '📄'.repeat(100) + '.docx'));
+    expect(bytes(emoji)).toBeLessThanOrEqual(200);
+    expect(emoji).toMatch(/^(📄)+\.docx$/u);
+    const short = 'ملف.pdf';
+    expect(file(attachmentCachePath('id1', short))).toBe(short);
   });
 });
 
