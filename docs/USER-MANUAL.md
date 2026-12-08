@@ -1,6 +1,6 @@
 # Sabeel Institute Kanban — User Manual
 
-*For app version 0.30.0 · October 2026*
+*For app version 0.30.1 · October 2026*
 
 Welcome! This guide covers everything you can do in Sabeel Kanban — from finding
 your first board to running boards and approving accounts. It is organized by
@@ -1488,6 +1488,16 @@ stay.
 
 The changes you would notice, newest release first. Fixes for things that
 looked or behaved wrong are listed too, so you know a problem you met is gone.
+
+## 0.30.1 — December 2026
+
+- **On an iPhone, Choose a file and Photo library open again.** Picking
+  either in "Where from?" closed the sheet and showed nothing, and the
+  paperclip stayed grey. Only Take a photo worked.
+- **A file you open or share keeps its name**, Arabic and other non-Latin
+  names included, instead of arriving with a string of letters in front.
+- **At the largest text sizes** the Overview button sits under "Boards"
+  instead of being cut off at the edge of the screen.
 
 ## 0.30.0 — December 2026
 
