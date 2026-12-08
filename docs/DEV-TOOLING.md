@@ -548,6 +548,90 @@ and a documentation-only one run neither. To try one flow on one phone:
 gh workflow run native.yml --ref <branch> -f platform=ios -f flows=maestro/board.yaml
 ```
 
+### The iPhone app on Linux
+
+The Native workflow's iPhone debug build runs on an iPhone simulator on this
+machine, through [agent-sim](https://github.com/Developing-Gamer/agent-sim)
+(Apple's iOS runtime translated to x86-64, drawn on the CPU). It is for seeing
+and driving a change on an iPhone while it is written: rich text, pickers, the
+share sheet, a notification banner, the lock screen, text size. The iPhone
+flows on main stay the release gate, and a real phone still decides what only a
+real phone can (APNs delivery, the camera, a release's signing).
+`sabeel-ci`'s README, "An iPhone on Linux", has the install, the commands, the
+measured timings, the resources it holds up and where it differs from a phone;
+this section is what is specific to Kanban.
+
+```mermaid
+flowchart LR
+  CI["Native workflow<br/>native-ios-app-&lt;sha&gt;"] -- "iphone-linux app" --> P
+  subgraph host["This machine"]
+    P["agent-sim phone<br/>com.sabeelinstitute.kanban"]
+    M["Metro :8081<br/>EXPO_PUBLIC_USE_EMULATORS=1"]
+    E["Firebase emulators<br/>127.0.0.1, this checkout's block"]
+    W["web dev server<br/>seeds through a browser"]
+  end
+  P -- JavaScript --> M
+  P -- "Firestore, Auth, Functions, Storage" --> E
+  W -- seed --> E
+```
+
+```sh
+npx sabeel-ci iphone-linux doctor        # inotify limit, no Android emulator, agent-sim
+npx sabeel-ci iphone-linux start         # boots the phone unless it runs (45 s)
+npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact, installed
+scripts/dev.sh ios                       # on Linux: doctor, then emulators + web + seed + Metro
+agent-sim launch com.sabeelinstitute.kanban
+npx sabeel-ci iphone-linux tap faisal --then Overview    # the dev sign-in row
+```
+
+`iphone-linux app` takes the artifact of a commit whose iOS job ran: a main
+push, or a pull request with the `ios` label or a moved native dependency
+(`--sha` names another). The app is a debug build, so it loads its JavaScript
+from Metro: any build of the same native layer will do, and a JavaScript change
+needs no new build (fast refresh took 1.5 s on the phone). A change to native
+code or a native package needs the next Native run's artifact.
+
+What is Kanban's here:
+
+- **The app reaches the emulators at `127.0.0.1`** (`EMULATOR_HOST` in
+  `app/src/env.ts`: only Android uses `10.0.2.2`), so nothing needs forwarding.
+- **Re-seeding signs the phone out.** `scripts/dev.sh ios` wipes the
+  emulators, so the saved session names an account the Auth emulator no longer
+  holds, and a relaunched app shows the sign-in screen: tap `faisal` again.
+  Nothing needs reinstalling (observed on the phone). Only an install clears
+  the app's own data: `agent-sim uninstall com.sabeelinstitute.kanban`, then
+  `iphone-linux app`'s `.app` again (33 s).
+- **Deep links** are `sabeelkanban:///c/<card id>` and `sabeelkanban:///b/<board
+  id>` (`app/src/links.ts`), through `iphone-linux open <url> --ready Overview`:
+  a link sent while the JavaScript loads is dropped. An unknown card shows
+  "Card unavailable".
+- **A push banner**: `agent-sim push com.sabeelinstitute.kanban payload.json`
+  with the shape `functions/src/apns.ts` sends, `{"aps":{"alert":{"title":
+  "...","body":"..."},"sound":"default"},"body":{"type":"mention","boardId":
+  "<board id>","cardId":"<card id>"}}`. A card is a top-level `cards/<id>`
+  document with a `boardId` field, not under its board. Send it with the app
+  in the background (`agent-sim press home`), wait two seconds, and tap the
+  banner at (201, 92): the card opens in half a second, or in 14 s from a
+  stopped app. The debug build is unsigned, so it has no `aps-environment`
+  and registers no push token: "Notifications are not enabled" and a LogBox
+  toast about it are the build, not the app (`iphone-linux dismiss-toasts`).
+- **Attachments**: `agent-sim files push` and `agent-sim addmedia` put a
+  document and a photo where the pickers find them. The pickers and the share
+  sheet are other processes and take about ten and thirty seconds to draw the
+  first time: wait for their text. The camera aborts the app on a simulator
+  (it has none). #191 (pickers started from the "Where from?" sheet) and #193
+  (the shared file's name) were found this way.
+- **Rich text**: the editor's content and the mention popover are not in
+  `agent-sim snapshot`; assert the stored result in the emulator, and look at a
+  screenshot.
+- **Text size and appearance**: `agent-sim env --content-size
+  accessibility-extra-extra-extra-large` (#192 was found with it);
+  `--appearance dark` changes nothing, the app is one light theme.
+- **A lost connection**: pause the emulator the app talks to by pid, never by
+  pattern: `bash -c 'source scripts/lib/procs.sh; port_pids "$(npx sabeel-ci
+  ports firestore)"'` names it, then `kill -STOP <pid>` and `kill -CONT <pid>`. A write shows at once, as it does
+  offline, and the server has it three seconds after the resume.
+
 ### Screenshots for the user manual
 
 Different job, different script. `screens-e2e.mjs` asserts; this one only

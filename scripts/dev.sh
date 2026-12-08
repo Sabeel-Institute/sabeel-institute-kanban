@@ -7,7 +7,10 @@
 #   scripts/dev.sh web        stop, start emulators + web, seed
 #   scripts/dev.sh android    stop, start emulators + Metro for the device build
 #   scripts/dev.sh ios        stop, start emulators + web + Metro, seed, launch the
-#                             simulator app (add --build to compile and install first)
+#                             simulator app (add --build to compile and install first).
+#                             On Linux there is no Xcode: it checks the machine
+#                             (`sabeel-ci iphone-linux doctor`), brings up the same
+#                             stack and stops there; the phone is agent-sim's
 #   scripts/dev.sh e2e        stop, then run the full suite (it manages its own)
 #
 # Why this exists: half a dozen debugging sessions were lost to a stale emulator
@@ -215,6 +218,9 @@ case "${1:-status}" in
     ;;
   ios)
     echo "Stopping:"; stop || exit 1
+    # Before anything starts: a low inotify limit kills the emulators, Metro and
+    # the web server below with EMFILE once the phone boots, each naming its own file.
+    if [ "$(uname)" = Linux ]; then npx --no sabeel-ci iphone-linux doctor || exit 1; fi
     metro_port_free || exit 1
     # The web server is not optional here even though nothing iOS uses it:
     # `seed-emulators.mjs` seeds by DRIVING the web app in a browser, so no web server
@@ -229,6 +235,12 @@ case "${1:-status}" in
     launch /tmp/sk-metro.log bash -c \
       'cd app && exec env EXPO_PUBLIC_USE_EMULATORS=1 npx expo start --port 8081'
     for _ in $(seq 1 40); do [ -n "$(port_pids 8081)" ] && break; sleep 3; done
+
+    if [ "$(uname)" = Linux ]; then
+      echo "Emulators, web, seed and Metro (8081) are up. The phone is agent-sim's: docs/DEV-TOOLING.md, \"An iPhone on Linux\"."
+      echo "  logs: /tmp/sk-emulators.log /tmp/sk-web.log /tmp/sk-metro.log"
+      exit 0
+    fi
 
     # Ask the STATE, rather than inferring it from bootstatus's exit code.
     # `bootstatus || boot` looks equivalent and is not: bootstatus also fails
