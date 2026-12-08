@@ -278,8 +278,8 @@ already-uploaded file would need a new callable, an object-metadata rewrite and
 an activity type, and was declined.
 
 **The extension is shown but not editable.** It is what the row reports as the
-file's kind, what the browser downloads the file as, what `attachmentCacheName`
-writes to disk on Android, and what `ACTION_VIEW` and the share sheet read to
+file's kind, what the browser downloads the file as, what `attachmentCachePath`
+writes to disk on a phone, and what `ACTION_VIEW` and the share sheet read to
 choose a viewer — editing it away produces an unopenable file that still looks
 right in the list. `splitAttachmentName` in `@sabeel/shared` is the single
 definition of where a name ends and its suffix begins, shared with the kind

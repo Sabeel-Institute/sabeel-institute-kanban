@@ -177,7 +177,6 @@ export function Attachments({
   const start = (source: PickSource) => {
     if (attaching.current) return;
     attaching.current = true;
-    setPicking(false);
     let started: string | null = null;
     void run(async (untimed) => {
       // The pick is UNTIMED but still inside `run`, and the split is the point:
@@ -228,6 +227,23 @@ export function Attachments({
   const attach = () => {
     if (PICK_SOURCES.length === 1) return start(PICK_SOURCES[0]);
     setPicking(true);
+  };
+
+  /**
+   * The source chosen in "Where from?", started only once that sheet has gone
+   * (`Sheet`'s `onDismissed`): on an iPhone a picker presented while it fades
+   * out is dropped, and its promise never settles (#191). Closing the sheet
+   * any other way leaves it null, so nothing starts.
+   */
+  const chosen = useRef<PickSource | null>(null);
+  const choose = (source: PickSource) => {
+    chosen.current = source;
+    setPicking(false);
+  };
+  const afterSheet = () => {
+    const source = chosen.current;
+    chosen.current = null;
+    if (source) start(source);
   };
 
   const remove = (a: Attachment) => {
@@ -373,13 +389,18 @@ export function Attachments({
         })}
       </Panel>
 
-      <Sheet visible={picking} title="Where from?" onClose={() => setPicking(false)}>
+      <Sheet
+        visible={picking}
+        title="Where from?"
+        onClose={() => setPicking(false)}
+        onDismissed={afterSheet}
+      >
         {PICK_SOURCES.map((s) => (
           <SheetOption
             key={s}
             label={SOURCE_LABELS[s].label}
             detail={SOURCE_LABELS[s].detail}
-            onPress={() => start(s)}
+            onPress={() => choose(s)}
           />
         ))}
       </Sheet>

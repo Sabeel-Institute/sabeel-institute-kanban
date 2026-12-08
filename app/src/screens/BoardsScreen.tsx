@@ -478,7 +478,7 @@ export function BoardsScreen({ user }: { user: SessionUser }) {
           screen keeps only its own title, the create-board control, and the
           overview's entry for whoever has a board it lists (Faisal,
           2026-11-15): someone with no board with lanes never sees it. */}
-      <Row style={styles.between}>
+      <Row style={styles.header}>
         <Title>Boards</Title>
         {hasOverview ? (
           <OverviewEntry onPress={() => nav.push({ name: 'overview' })} />
@@ -765,6 +765,9 @@ const styles = StyleSheet.create({
   },
   overviewEntryText: { fontWeight: '700' },
   between: { justifyContent: 'space-between' },
+  // Wraps: at the largest text sizes "Boards" fills the row and the pill
+  // drops under it instead of being drawn off the edge (#192).
+  header: { justifyContent: 'space-between', flexWrap: 'wrap' },
   nameRow: { flexDirection: 'row', alignItems: 'center', flexWrap: 'wrap', gap: space.sm },
   shrink: { flexShrink: 1 },
   badge: {

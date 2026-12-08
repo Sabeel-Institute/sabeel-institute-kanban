@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Body, Button, Caption, Hint } from './ui';
 import { useKeyboardHeight } from './useKeyboardHeight';
 import { radius, space, useTheme } from '../theme';
@@ -36,6 +36,7 @@ export function Sheet({
   onClose,
   closeLabel = 'Cancel',
   busy = false,
+  onDismissed,
   children,
 }: {
   visible: boolean;
@@ -72,11 +73,33 @@ export function Sheet({
    * should change its word.
    */
   closeLabel?: string;
+  /**
+   * Called once the sheet has gone from the screen, which is the earliest
+   * moment another screen can be presented over the app.
+   *
+   * On an iPhone the sheet's Modal stays presented until its fade ends, and
+   * UIKit drops a presentation made before then without a word: the photo
+   * library and the file picker, started in the same tick as closing the
+   * attach sheet, never appeared, and their promises never settled (#191).
+   * So on iOS a sheet given this stays mounted while hidden, and this is
+   * the Modal's onDismiss, after the fade. Everywhere else the sheet goes at
+   * once, as every sheet does, and this is called as it hides: a picker on
+   * Android is an Activity a closing dialog does not block, and on the web a
+   * hidden Modal kept mounted stays drawn over the next screen while it
+   * fades, which doubled every control a sheet shares with the screen after.
+   */
+  onDismissed?: () => void;
   children: ReactNode;
 }) {
   const t = useTheme();
   const keyboard = useKeyboardHeight();
-  if (!visible) return null;
+  const waitForFade = Platform.OS === 'ios' && onDismissed !== undefined;
+  const wasVisible = useRef(visible);
+  useEffect(() => {
+    if (!waitForFade && wasVisible.current && !visible) onDismissed?.();
+    wasVisible.current = visible;
+  }, [visible, waitForFade, onDismissed]);
+  if (!visible && !waitForFade) return null;
   const close = () => {
     if (!busy) onClose();
   };
@@ -87,6 +110,7 @@ export function Sheet({
       transparent
       animationType="fade"
       onRequestClose={close}
+      onDismiss={waitForFade ? onDismissed : undefined}
       statusBarTranslucent
     >
       {/*

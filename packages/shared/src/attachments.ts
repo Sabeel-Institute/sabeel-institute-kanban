@@ -222,20 +222,37 @@ export function formatBytes(bytes: number): string {
   return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
 }
 
+/** A filename's length limit is 255 BYTES (APFS, ext4, f2fs); leave room. */
+const CACHE_NAME_BYTES = 200;
+
+/** UTF-8 length: each percent-escape is one byte, anything else is one too. */
+function utf8Bytes(text: string): number {
+  return encodeURIComponent(text).replace(/%[0-9A-F]{2}/g, '_').length;
+}
+
 /**
- * A unique on-disk name for a cached attachment, keeping the extension.
+ * Where a downloaded attachment is kept, relative to the app's cache directory:
+ * `<attachment id>/<file name>`, the name percent-encoded for a `file://` URI.
  *
- * Android has to download a file before a viewer can open it, and two files on
- * one card may share a display name — two camera photos taken in the same
- * minute generate the same name, because it is stamped to the minute. Keyed by
- * name alone the second download overwrites the first, and opening the first
- * then shows the SECOND file's contents under the first one's name.
+ * The id directory keeps two files of one name apart: two camera photos taken
+ * in the same minute are named alike, and keyed by name alone the second
+ * download overwrote the first, so opening the first showed the second.
+ *
+ * The file itself carries the person's name, because the phone shows it: the
+ * iPhone's share sheet and Save to Files name the file after it, and an
+ * `<id>-` prefix and every non-Latin letter turned to `_` were what they
+ * showed (#193). Only what a filesystem refuses changes: separators and
+ * control characters (`sanitizeAttachmentName`), a name of dots alone, and the
+ * stem cut, whole characters at a time, to fit a filename's byte limit (an
+ * Arabic name of 255 characters is about 500 bytes).
  *
  * Lives here rather than in the native seam so it can be tested at all.
  */
-export function attachmentCacheName(id: string, name: string): string {
-  const safe = sanitizeAttachmentName(name)
-    .replace(/[^A-Za-z0-9._-]/g, '_')
-    .slice(-96);
-  return `${id}-${safe || 'file'}`;
+export function attachmentCachePath(id: string, name: string): string {
+  const clean = sanitizeAttachmentName(name);
+  const { base, ext } = splitAttachmentName(/^\.+$/.test(clean) ? 'file' : clean);
+  const chars = Array.from(base);
+  while (chars.length > 1 && utf8Bytes(chars.join('') + ext) > CACHE_NAME_BYTES) chars.pop();
+  const file = (chars.join('').trimEnd() || 'file') + ext;
+  return `${id}/${encodeURIComponent(file)}`;
 }

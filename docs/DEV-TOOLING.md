@@ -495,7 +495,10 @@ into the native rich-text editor, bolds a word and saves, mentions Sara in a
 comment through the editor's popover (the comment must read `@sara` and name
 her as mentioned, the check `app/src/mentionSeam.test.ts` asks for when the
 editor library moves), long-presses to select, and opens every tab, each
-checked by text only that screen shows. A debug build
+checked by text only that screen shows. `maestro/attach.yaml` opens the
+file picker and the photo picker from a card's "Where from?" sheet, cancels
+each and checks the paperclip is usable again: on an iPhone a picker started
+while that sheet faded out was never shown (#191). A debug build
 puts "Open debugger to view warnings" over the tab bar whenever the app logs a
 warning, and the toast takes the taps meant for the tabs, so the runner starts
 Metro with `EXPO_PUBLIC_E2E=1` and `app/index.ts` then tells LogBox to ignore
