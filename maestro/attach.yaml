@@ -6,7 +6,8 @@
 # picker, "Show roots" in Android's, "Collections" or "Albums" in the photo
 # pickers; an iPhone picker closes by "Cancel" or "Close", which iOS
 # versions differ on. Nothing is picked: the system pickers' contents differ
-# by machine.
+# by machine. Any board's copy of the card serves: board.yaml, run first,
+# leaves a clone of Fundraising that this may open, with no files on it.
 appId: ${APP_ID}
 name: Attachment pickers
 ---
@@ -36,7 +37,7 @@ name: Attachment pickers
     file: ci-tools/tap-until.yaml
     env:
       TARGET: "Draft the donor letter[\\s\\S]*"
-      EXPECT: "Attachments \\(1\\)"
+      EXPECT: "Attach a file"
       SECONDS: 30
 
 # The file picker.
