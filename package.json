@@ -55,14 +55,14 @@
     "@eslint/js": "^9.39.0",
     "@sabeel-institute/ci-tools": "github:Sabeel-Institute/ci-tools#bf907a2d770509f1315cb2458f09da65911ab2c9",
     "@sabeel/shared": "*",
-    "@types/node": "^22.20.5",
+    "@types/node": "^22.20.7",
     "eslint": "^9.39.0",
     "eslint-plugin-react-hooks": "^7.1.1",
-    "firebase-admin": "^14.5.0",
+    "firebase-admin": "^14.5.1",
     "globals": "^16.5.0",
     "knip": "^5.88.1",
-    "playwright": "^1.64.1",
+    "playwright": "^1.65.2",
     "typescript": "~6.0.3",
-    "typescript-eslint": "^8.71.2"
+    "typescript-eslint": "^8.74.0"
   }
 }
