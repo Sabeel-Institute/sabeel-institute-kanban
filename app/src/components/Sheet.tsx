@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { useEffect, useRef, type ReactNode } from 'react';
+import { Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { Body, Button, Caption, Hint } from './ui';
 import { useKeyboardHeight } from './useKeyboardHeight';
 import { radius, space, useTheme } from '../theme';
@@ -36,6 +36,7 @@ export function Sheet({
   onClose,
   closeLabel = 'Cancel',
   busy = false,
+  onDismissed,
   children,
 }: {
   visible: boolean;
@@ -72,11 +73,28 @@ export function Sheet({
    * should change its word.
    */
   closeLabel?: string;
+  /**
+   * Called once the sheet has gone from the screen, which is the earliest
+   * moment another screen can be presented over the app.
+   *
+   * On an iPhone the sheet's Modal stays presented until its fade ends, and
+   * UIKit drops a presentation made before then without a word: the photo
+   * library and the file picker, started in the same tick as closing the
+   * attach sheet, never appeared, and their promises never settled (#191).
+   * iOS and the web report the end of the fade; Android's Modal reports
+   * nothing, and a picker there is an Activity a closing dialog does not
+   * block, so on Android it is called as soon as the sheet is hidden.
+   */
+  onDismissed?: () => void;
   children: ReactNode;
 }) {
   const t = useTheme();
   const keyboard = useKeyboardHeight();
-  if (!visible) return null;
+  const wasVisible = useRef(visible);
+  useEffect(() => {
+    if (Platform.OS === 'android' && wasVisible.current && !visible) onDismissed?.();
+    wasVisible.current = visible;
+  }, [visible, onDismissed]);
   const close = () => {
     if (!busy) onClose();
   };
@@ -87,6 +105,7 @@ export function Sheet({
       transparent
       animationType="fade"
       onRequestClose={close}
+      onDismiss={onDismissed}
       statusBarTranslucent
     >
       {/*
