@@ -12,6 +12,19 @@ import { RULES_TITLE } from './lib/rules.mjs';
 
 const BASE = process.env.E2E_BASE ?? `http://127.0.0.1:${PORTS.web}/`;
 
+/**
+ * A step the seed could not do. For a developer the rest of a partial seed is
+ * still worth having, so it says so and carries on. Under SEED_STRICT
+ * (`sabeel-ci native-e2e` sets it) it fails here instead: a flow that later
+ * reads what the step never wrote fails far from the cause (#195: a busy Mac
+ * timed out the attachment, the comment after it was skipped, and
+ * `maestro/board.yaml` failed on both tries looking for it).
+ */
+function skipped(what, e) {
+  if (process.env.SEED_STRICT === '1') throw new Error(`could not seed ${what}`, { cause: e });
+  console.warn(`could not seed ${what} — continuing:`, String(e).slice(0, 160));
+}
+
 // Seed the shapes that BREAK layouts, not just tidy ones. Every phone-layout bug
 // filmed so far needed one of these two and the seed had neither, so the board
 // looked fine locally and wrong on a real board:
@@ -259,7 +272,7 @@ try {
   await admin.getByRole('button', { name: 'Back' }).first().click();
   await admin.getByPlaceholder('New column name').waitFor({ timeout: 25000 });
 } catch (e) {
-  console.warn('could not seed an institute label — continuing:', String(e).slice(0, 120));
+  skipped('an institute label', e);
 }
 await settingsPage('Labels');
 await admin.getByPlaceholder('New label name').waitFor({ timeout: 25000 });
@@ -279,10 +292,10 @@ for (const label of ['donor-facing']) {
     }
     await fillThen(admin, 'New label name', label, (o) => add.click(o));
     await admin.getByText(label).first().waitFor({ timeout: 25000 });
-  } catch {
+  } catch (e) {
     // Labels are decoration for a dev seed; a board without them is still
-    // worth testing, so this must not abort the run.
-    console.warn(`could not seed label "${label}" — continuing`);
+    // worth testing, so this must not abort a developer's run.
+    skipped(`label "${label}"`, e);
   }
 }
 // Everyone available gets added, so assignment and @mentions have real targets.
@@ -320,24 +333,29 @@ for (const title of CARDS) {
 try {
   await admin.getByText('Draft the donor letter').first().click();
   await admin.getByRole('button', { name: 'Attach a file' }).waitFor({ timeout: 25000 });
-  const chooser = admin.waitForEvent('filechooser', { timeout: 20000 });
-  await admin.getByRole('button', { name: 'Attach a file' }).click();
-  await (await chooser).setFiles({
-    name: 'donor-letter-draft.pdf',
-    mimeType: 'application/pdf',
-    buffer: Buffer.from('%PDF-1.4\n% seeded for the manual\n%%EOF\n'),
-  });
-  // Picking a file opens the naming sheet — the document is the upload's
-  // authorization and cannot be updated afterwards, so the name is chosen here
-  // or not at all. Accept what the picker gave.
-  const nameField = admin.getByPlaceholder('File name');
-  await nameField.waitFor({ timeout: 20000 });
-  await admin.getByRole('button', { name: 'Upload', exact: true }).click();
-  await admin.getByText(/PDF ·/).waitFor({ timeout: 40000 });
+  // A re-seed must not add a second copy, so it looks first, once the list
+  // has answered: "No files yet." or a count.
+  await admin.getByText(/^(No files yet\.|Attachments \(\d+\))$/).first().waitFor({ timeout: 25000 });
+  if (!(await admin.getByText('donor-letter-draft.pdf').first().isVisible().catch(() => false))) {
+    const chooser = admin.waitForEvent('filechooser', { timeout: 20000 });
+    await admin.getByRole('button', { name: 'Attach a file' }).click();
+    await (await chooser).setFiles({
+      name: 'donor-letter-draft.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from('%PDF-1.4\n% seeded for the manual\n%%EOF\n'),
+    });
+    // Picking a file opens the naming sheet — the document is the upload's
+    // authorization and cannot be updated afterwards, so the name is chosen here
+    // or not at all. Accept what the picker gave.
+    const nameField = admin.getByPlaceholder('File name');
+    await nameField.waitFor({ timeout: 20000 });
+    await admin.getByRole('button', { name: 'Upload', exact: true }).click();
+    await admin.getByText('donor-letter-draft.pdf').first().waitFor({ timeout: 40000 });
+  }
   await admin.getByRole('button', { name: 'Back' }).first().click();
   await admin.getByText('To Do').first().waitFor({ timeout: 25000 });
 } catch (e) {
-  console.warn('could not seed an attachment — continuing:', String(e).slice(0, 120));
+  skipped('an attachment', e);
 }
 
 // One comment with more than one block, through the real composer. A phone draws
@@ -365,7 +383,7 @@ try {
   await admin.getByRole('button', { name: 'Back' }).first().click();
   await admin.getByText('To Do').first().waitFor({ timeout: 25000 });
 } catch (e) {
-  console.warn('could not seed a comment — continuing:', String(e).slice(0, 120));
+  skipped('a comment', e);
 }
 
 // A board with lanes, beside the plain one and never instead of it: a program
@@ -471,7 +489,7 @@ try {
     await openCard('Design the flyer', () => admin.getByLabel('Due date', { exact: true }).fill('2026-01-15'));
   }
 } catch (e) {
-  console.warn('could not seed the lanes board — continuing:', String(e).slice(0, 160));
+  skipped('the lanes board', e);
 }
 
 // A second program, cloned from the first as staff would make one, so the
@@ -493,7 +511,7 @@ try {
     await admin.getByText('13 Sept 2027').or(admin.getByText('13 Sep 2027')).first().waitFor({ timeout: 25000 }).catch(() => undefined);
   }
 } catch (e) {
-  console.warn('could not seed the second program — continuing:', String(e).slice(0, 160));
+  skipped('the second program', e);
 }
 
 // A third program with eight lanes, too many for a phone to write their names
@@ -530,7 +548,7 @@ try {
     await admin.getByText('Book the campsite').first().waitFor({ timeout: 25000 });
   }
 } catch (e) {
-  console.warn('could not seed the camp board — continuing:', String(e).slice(0, 160));
+  skipped('the camp board', e);
 }
 
 // A board marked as a template, so the Boards list has its Templates heading.
@@ -550,7 +568,7 @@ try {
     await admin.getByText(/^Listed under Templates/).waitFor({ timeout: 25000 });
   }
 } catch (e) {
-  console.warn('could not seed the template board — continuing:', String(e).slice(0, 160));
+  skipped('the template board', e);
 }
 
 // Colours in the Boards list: the three program boards green, Fundraising
@@ -641,7 +659,7 @@ try {
     'Medical form',
   );
 } catch (e) {
-  console.warn('could not seed the board notes — continuing:', String(e).slice(0, 160));
+  skipped('the board notes', e);
 }
 
 await browser.close();
