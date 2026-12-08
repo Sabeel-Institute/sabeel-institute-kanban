@@ -830,6 +830,13 @@ a new machine.
   `npm run android -w @sabeel/app`. Firebase emulators from the AVD = `10.0.2.2`.
   There are NO physical devices. **Check `emulator -accel-check` first** — see
   Verification below.
+- iPhone: `npx sabeel-ci iphone-linux doctor|start|app|tap|open` and
+  `scripts/dev.sh ios` run the Native workflow's debug build on an iPhone
+  simulator on this machine (agent-sim), against Metro and the emulators here,
+  for seeing a change on an iPhone, not a gate. It holds about 8 GB, so never
+  with the AVD (`doctor` refuses). `docs/DEV-TOOLING.md`, "The iPhone app on
+  Linux"; ci-tools' README, "An iPhone on Linux", for the commands, timings and
+  where it differs from a phone.
 - **Metro port 8081 is shared with the sibling RN projects on this machine** — the one emulator-facing port that is NOT in the block above, and cannot be
   (time-tracker, PineTimeCompanion). The emulator reaches Metro at
   `10.0.2.2:8081` — the host directly — so `adb reverse` does NOT redirect it and

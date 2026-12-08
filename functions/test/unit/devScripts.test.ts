@@ -65,3 +65,23 @@ describe('dev.sh stop', () => {
     expect(dev).toMatch(/>>\s*"\$PIDS_FILE"/);
   });
 });
+
+describe('dev.sh ios on Linux', () => {
+  // The `ios)` branch, up to the next `e2e)`.
+  const ios = code('scripts/dev.sh').split(/^\s+ios\)/m)[1]!.split(/^\s+e2e\)/m)[0]!;
+
+  it('checks the machine before anything starts: a low inotify limit kills the emulators and Metro with EMFILE once the phone boots', () => {
+    const doctor = ios.indexOf('iphone-linux doctor');
+    expect(doctor).toBeGreaterThan(-1);
+    expect(doctor).toBeLessThan(ios.indexOf('npm run emulators'));
+    expect(doctor).toBeLessThan(ios.indexOf('npm run dev:web'));
+  });
+
+  it('stops after the stack is up, before Xcode is asked for anything', () => {
+    const linux = ios.indexOf('"$(uname)" = Linux ]; then\n      echo');
+    expect(linux).toBeGreaterThan(ios.indexOf('npm run seed'));
+    expect(linux).toBeGreaterThan(ios.indexOf('expo start --port 8081'));
+    expect(linux).toBeLessThan(ios.indexOf('xcrun'));
+    expect(ios.slice(linux, ios.indexOf('xcrun'))).toMatch(/exit 0/);
+  });
+});
