@@ -455,7 +455,7 @@ the team.
 
 ## Deploy log
 
-### 2026-12-07 — Attaching on an iPhone — v0.30.1
+### 2026-12-08 — Attaching on an iPhone — v0.30.1
 
 - **On an iPhone, Choose a file and Photo library open again.** Picking either in "Where from?" closed the sheet and showed nothing, and the paperclip stayed grey until you left the card. Only Take a photo worked.
 - **A file you open or share keeps its name**, Arabic and other non-Latin names included. It used to arrive with a string of letters in front of the name and every non-Latin letter replaced by "_".
