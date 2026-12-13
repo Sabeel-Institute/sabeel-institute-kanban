@@ -116,6 +116,7 @@
         "expo-build-properties",
         {
           "ios": {
+            "enableSceneSupport": true,
             "extraPods": [
               {
                 "name": "GoogleUtilities",
