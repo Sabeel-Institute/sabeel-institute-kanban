@@ -9,8 +9,8 @@
  * Everyone sees every film, whatever their role: a member who knows what an
  * owner can do knows whom to ask. The films show the demo world, never
  * anyone's real boards, so they are plain public files on a Hosting site of
- * their own (`HELP_FILMS_ORIGIN`), put there by `scripts/tutorials/publish.mjs`
- * and never by Deploy Web, whose site is rebuilt from git on every deploy.
+ * their own (`HELP_FILMS_ORIGIN`, ci-tools.json `films.publish.firebase`), put
+ * there by `npx sabeel-ci films publish` and never by Deploy Web, whose site is rebuilt from git on every deploy.
  */
 
 /** Whose work a film shows: anyone's, a board owner's, or an admin's. */
@@ -79,7 +79,7 @@ export function helpFilmUrl(id: string, variant: HelpVariant, kind: 'video' | 'c
  * not in `HELP_VIDEOS`: nothing in `scripts/tutorials` records them, they have
  * one cut (a computer's), and their words are on screen, so they have no
  * captions. They live on the films' site beside the others, and
- * `scripts/tutorials/publish.mjs` sends them with the set.
+ * `films publish` sends them with the set (the films module's `extras`).
  */
 export interface AgentFilm {
   id: string;

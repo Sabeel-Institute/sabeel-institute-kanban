@@ -679,67 +679,50 @@ More → Help plays short narrated films of the app at work, one per thing
 people do in it, each made twice: at a phone's 390 px (touches drawn as
 ripples) and at a computer's 1440 px (the pointer drawn as a dot that travels
 to what it clicks). The list is `HELP_VIDEOS` in `@sabeel/shared`;
-`scripts/tutorials/tutorials.mjs` scripts each one — who it signs in as, where
+`scripts/tutorials/tutorials.mjs` scripts each one: who it signs in as, where
 it starts, and for every step the line said and what is done while it is
-said — and `record.mjs` refuses to run if the two lists disagree.
+said. ci-tools narrates, records, encodes and publishes them (its README,
+"Help films", has how, and which steps run alone on this machine);
+`scripts/tutorials/films.mjs` holds what is Kanban's own, and ci-tools
+refuses to film while it and the list disagree.
 
 ```sh
-S=/tmp/help-films                                  # anywhere outside the repo
-npx sabeel-ci films tts --wav $S/wav               # the narration, alone on the machine
-npx sabeel-ci films asr --wav $S/wav               # checked, alone too
-scripts/dev.sh web                                 # emulators + dev server + the accounts
-node scripts/tutorials/record.mjs --wav $S/wav --out $S/films [--only id,id] [--variant phone]
-node scripts/tutorials/publish.mjs --from $S/films  # every film, or none
+S=/tmp/help-films                                   # anywhere outside the repo
+npx sabeel-ci films tts --wav $S/wav                # the narration, alone on the machine
+npx sabeel-ci films asr --wav $S/wav                # checked, alone too
+scripts/dev.sh web                                  # emulators + dev server + the accounts
+npx sabeel-ci films record --wav $S/wav --out $S/films [--only id,id] [--variant phone]
+npx sabeel-ci films publish --from $S/films         # every film and the AI-assistant films, or none
 ```
 
-1. **Narration.** `films tts` renders each line of
-   `scripts/tutorials/films.mjs` with Qwen3-TTS (1.7B CustomVoice, speaker
-   Aiden, a warm conversational instruction): a built-in
-   voice on this machine's CPU, about six seconds per second of speech, with
-   nothing cloned and nothing sent anywhere. Each WAV keeps the words it was
-   rendered from beside it (`<id>.txt`), so a reworded line is rendered again
-   on the next run, and `record.mjs` refuses narration that is not its
-   step's words. `films asr` transcribes every line with Whisper and flags
-   one whose transcript strays from its script: delete its WAV and render it
-   again. **Each runs alone**: the TTS model peaks near 11 GB and Whisper
-   near 4 GB (measured 2026-12-12), and with the emulators and a browser up
-   as well they run this machine out of memory. Both refuse beside a phone,
-   the emulators or each other, unless the user has asked for that
-   (`--user-override`).
-2. **Write the lines the way a colleague talks you through a screen**: whole
-   sentences, "you", contractions, and the reason where it helps. Never
-   labels read out in a row. Read a new line aloud before rendering it.
-3. **Recording.** `record.mjs` films the dev server, never an export (an
-   export draws no dev sign-in row), in the browser itself (`channel:
-   'chromium'`). Before every film it rebuilds the guide world
-   (`world.mjs`): Firestore emptied and written afresh with the Admin SDK —
-   five boards (two of them programs with the same lanes, for the lanes,
-   details and overview films), labels, comments, a year of Stats, and Amina
-   waiting for approval — and the accounts' claims reset, so what one film
-   changes is not in the next. Each world gives its boards and cards fresh
-   ids, and a film opens them through the world (`start: (w) =>
-   w.card(...)`): emptying
-   Firestore starts `onCardDeleted` for every old card, and one that ran
-   after the new world was written deleted the new card of the same id. The accounts themselves are the ones `scripts/dev.sh web`'s
-   seed makes; Auth keeps them across worlds. Each film signs in off camera in
-   a browser context of its own. The browser's `confirm` dialogs are drawn into
-   the page, since a dialog the browser paints is not in the video; the dev
-   sign-in row and the build stamp are hidden. **The phone cut is filmed from
-   a browser launched at `--force-device-scale-factor=2`**: a context's
-   `deviceScaleFactor` sharpens screenshots, not video. A step with `cut` is
-   in that cut alone, for what the two layouts do differently. Edit nothing
-   under `app/` while it films: the dev server reloads the page on every
-   change. A failed step leaves `.failed-<film>-<cut>.png` beside the films.
-4. **Encoding** is for phones on mobile data: H.264 High at level 4.1,
-   `-tune animation -preset slower -crf 28`, 24 frames a second, and the
-   speech mono at 64 kbps.
-5. **Publishing.** The films are not in git and do not ship with the app.
-   `publish.mjs` deploys every film's MP4 and captions to their own Hosting
-   site, `HELP_FILMS_ORIGIN` (`sabeel-kanban-help`), in one deploy; it checks
-   the whole set is there first, since a Hosting deploy replaces the site, and
-   reads every file back afterwards. The site sends `Access-Control-Allow-Origin:
-   *`, which the website's caption track needs, and answers range requests,
-   which an iPhone's player needs. Deploy Web never touches it.
+- **Write the lines the way a colleague talks you through a screen**: whole
+  sentences, "you", contractions, and the reason where it helps. Never
+  labels read out in a row. Read a new line aloud before rendering it.
+- **The dev server, never an export.** An export draws no dev sign-in row,
+  which every film signs in through off camera; `films record` stops when
+  the `web` port is not the dev server against the emulators. Edit nothing
+  under `app/` while it films: the dev server reloads the page on every
+  change.
+- **A fresh world per film** (`world.mjs`): Firestore emptied and written
+  afresh with the Admin SDK (five boards, two of them programs with the
+  same lanes, for the lanes, details and overview films; labels, comments, a
+  year of Stats; Amina waiting for approval) and the accounts' claims reset,
+  so what one film changes is not in the next. Each world gives its boards
+  and cards fresh ids, and a film opens them through the world (`start: (w)
+  => w.card(...)`): emptying Firestore starts `onCardDeleted` for every old
+  card, and one that ran after the new world was written deleted the new
+  card of the same id. The accounts are the ones `scripts/dev.sh web`'s seed
+  makes; Auth keeps them across worlds.
+- **Kanban's own moves** for a script (`films.mjs` `helpers`): `card`,
+  `editor`, `person`, `devSignIn`, `inDays`, and `key`/`unkey`, a key to the
+  overview's marks drawn over the screen in the app's colours.
+- **Publishing.** The films are not in git and do not ship with the app.
+  `films publish` deploys them to their own Hosting site, `HELP_FILMS_ORIGIN`
+  (`sabeel-kanban-help`, ci-tools.json `films.publish.firebase`; a shared
+  test holds the two together), in one deploy that replaces the site. The
+  site sends `Access-Control-Allow-Origin: *`, which the website's caption
+  track needs, and answers range requests, which an iPhone's player needs.
+  Deploy Web never touches it.
 
 Re-record a film, and publish, whenever a screen it shows changes.
 
@@ -751,8 +734,9 @@ to the connecting, cropped to the page (no tabs, bookmarks or taskbar), with
 every name, account, recent chat and other connector blurred and the steps
 written on screen, silent, one computer cut, no captions: H.264 High at level
 4.1, `-tune animation -preset slower -crf 24`, 24 frames a second. They sit
-beside the others on the films' site, as `<id>.mp4`, and `publish.mjs` takes
-them with the set, so a publish needs both files in its folder. Remake one
+beside the others on the films' site, as `<id>.mp4`, and `films publish`
+takes them with the set (the films module's `extras`), so a publish needs
+both files in its folder. Remake one
 when either site changes the steps it shows; the steps written on the Help
 page (`HelpAgentScreen.tsx`) follow the film.
 

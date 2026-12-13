@@ -648,7 +648,7 @@ npx firebase deploy --only firestore:rules,storage,functions --project sabeel-in
 # 1b. The help films, when a screen one shows changed: recorded again and
 #     published to their own site before the app that links to them ships
 #     (docs/DEV-TOOLING.md, "The help films"). Deploy Web never touches them.
-node scripts/tutorials/publish.mjs --from <dir of films>
+npx sabeel-ci films publish --from <dir of films>
 
 # 2. The deploy-log entry, heading first, kept outside the checkout (--ship
 #    refuses an untracked file):

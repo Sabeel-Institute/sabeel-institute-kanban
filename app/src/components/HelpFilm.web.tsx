@@ -8,7 +8,7 @@ import { radius, useTheme } from '../theme';
  *
  * `crossOrigin`, because the films are on a site of their own, and a caption
  * track from another origin loads only under CORS — which that site grants
- * everyone (`scripts/tutorials/publish.mjs`).
+ * everyone (`npx sabeel-ci films publish`).
  */
 export function HelpFilm({
   video,
