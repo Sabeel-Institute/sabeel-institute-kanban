@@ -773,19 +773,23 @@ a new machine.
   this rule was already written down, which is why it is now stated as one rule
   about matching rather than one about killing. Wait on a **pid** (`kill -0`),
   on a **file** the job writes, or on the harness's own completion signal.
-  For ports, go through `scripts/dev.sh` rather than inspecting them by hand.
-  `scripts/lib/procs.sh` is the ONE answer to "who holds this port", "what is
-  this pid's cwd" and "what is under this pid", shared by `dev.sh` and
-  `e2e.sh`. `ss` and `grep -oP` are Linux-only and `lsof` is absent from a
-  non-interactive Linux shell without the toolchain env, so it picks whichever
-  exists and the callers fail loudly up front if neither does: an empty answer
-  must mean "nothing holds it", never "I could not look".
+  For ports, go through `scripts/dev.sh` or `npx sabeel-ci listeners` rather
+  than inspecting them by hand. ci-tools' `scripts/lib/procs.sh` (its README,
+  "Shell helpers for an app's scripts") is the ONE answer to "who holds this
+  port", "what is this pid's cwd" and "what is under this pid", sourced by
+  `dev.sh` and `e2e.sh` from `node_modules`. `ss` and `grep -oP` are
+  Linux-only and `lsof` is absent from a non-interactive Linux shell without
+  the toolchain env, so it picks whichever exists and the callers fail loudly
+  up front if neither does: an empty answer must mean "nothing holds it",
+  never "I could not look".
 - **The dev scripts stop ONLY what they started.** `dev.sh` starts each
-  long-lived job in a process group of its own and records it in `.dev-pids`;
-  `stop` signals those groups and nothing else, then REPORTS — never kills —
-  anything still on this checkout's ports, with its pid and cwd. Metro 8081 and
-  idb 10882 are machine-wide: `status` shows them, nothing frees them, and
-  `android`/`ios` refuse to start Metro on a held 8081. `e2e.sh` records its web
+  long-lived job in a process group of its own and records it in `.dev-pids`
+  (`dev_launch`); `stop` signals those groups and nothing else, then REPORTS,
+  never kills, anything still on this checkout's ports, with its pid and cwd
+  (`dev_stop`). Logs are `shots/dev-<job>.log`. Metro's 8081 is machine-wide:
+  `status` (`sabeel-ci listeners`) shows it, nothing frees it, and
+  `android`/`ios` refuse another checkout's Metro (`sabeel-ci
+  preflight-metro`). `e2e.sh` records its web
   server's pid, stops it and every descendant on exit (signals included), and
   fails the run if it cannot; it refuses a held web port rather than killing it.
   `functions/test/unit/devScripts.test.ts` holds the shape: no `pkill`, no raw

@@ -50,17 +50,6 @@
 set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
-# Every port of this checkout's block, from ci-tools (`sabeel-ci ports` prints
-# one "<port> <name>" per line), and Metro's 8081, which every React Native
-# checkout on the machine shares.
-PORTS=()
-while read -r port _; do PORTS+=("$port"); done < <(npx --no sabeel-ci ports)
-if [ "${#PORTS[@]}" -eq 0 ]; then
-  echo "e2e-all.sh: sabeel-ci ports gave no ports (npm ci first?)" >&2
-  exit 1
-fi
-PORTS+=(8081)
-
 KEEP_GOING=0
 SUITES=()
 for arg in "$@"; do
@@ -88,33 +77,15 @@ if [ ${#SUITES[@]} -eq 0 ]; then
   exit 1
 fi
 
-# `ss`, not `lsof`: lsof is absent from a non-interactive shell without the
-# toolchain env, and a missing lsof turns this into a check that always passes.
-ports_held() {
-  local held=""
-  for p in "${PORTS[@]}"; do
-    if ss -ltn 2>/dev/null | grep -q ":$p "; then held="$held $p"; fi
-  done
-  printf '%s' "$held"
-}
-
+# `dev.sh stop` stops what it started, then fails, naming each holder and its
+# directory, while anything else holds one of this checkout's ports. Do not
+# proceed then: a suite started against a half-dead stack fails for reasons
+# that have nothing to do with the code, which is how a bad afternoon starts.
 require_clear_ports() {
-  bash scripts/dev.sh stop >/dev/null 2>&1
-  local held
-  held=$(ports_held)
-  if [ -n "$held" ]; then
-    # Do not proceed: a suite started against a half-dead stack fails for
-    # reasons that have nothing to do with the code, which is how a bad
-    # afternoon starts.
-    echo "PORTS STILL HELD:$held — investigate before running anything" >&2
-    for p in $held; do
-      local pid
-      pid=$(ss -lptn "sport = :$p" 2>/dev/null | grep -oP 'pid=\K[0-9]+' | head -1)
-      [ -n "$pid" ] && echo "  $p → pid $pid cwd=$(readlink "/proc/$pid/cwd" 2>/dev/null)" >&2
-    done
+  if ! bash scripts/dev.sh stop >/dev/null; then
+    echo "PORTS STILL HELD (above): investigate before running anything" >&2
     return 1
   fi
-  return 0
 }
 
 failed=()

@@ -9,8 +9,8 @@ import { resolve } from 'node:path';
  * 8081 and idb's 10882 by port and ran `pkill -9 -f idb_companion`, which
  * killed other sessions' Metro and simulator driver mid-run; `e2e.sh` left its
  * web server running after every run, because its last line `exec`ed firebase
- * and took the EXIT trap with it. Both now record what they start, by pid or
- * process group, and signal only that, through `scripts/lib/procs.sh`.
+ * and took the EXIT trap with it. Both record what they start, by pid or
+ * process group, and signal only that, through ci-tools' `procs.sh`.
  *
  * No suite runs these scripts end to end (e2e.sh checks its own cleanup on
  * every CI run), so this holds the shape that makes the behaviour possible.
@@ -26,7 +26,7 @@ const code = (file: string) =>
     .filter((line) => !/^\s*#/.test(line))
     .join('\n');
 
-const SCRIPTS = ['scripts/dev.sh', 'scripts/e2e.sh', 'scripts/lib/procs.sh'];
+const SCRIPTS = ['scripts/dev.sh', 'scripts/e2e.sh', 'scripts/e2e-all.sh'];
 
 describe('no script stops a process by name', () => {
   it.each(SCRIPTS)('%s matches no process by pattern', (file) => {
@@ -58,11 +58,10 @@ describe('e2e.sh leaves nothing running', () => {
 describe('dev.sh stop', () => {
   const dev = code('scripts/dev.sh');
 
-  it('starts every long-lived job through launch, which records its group', () => {
-    expect(dev).not.toMatch(/\bnohup\b(?![^\n]*"\$@")/);
-    expect(dev).not.toMatch(/\bdisown\b(?![^\n]*"\$pid")/);
-    expect(dev).toMatch(/set -m/);
-    expect(dev).toMatch(/>>\s*"\$PIDS_FILE"/);
+  it('starts every long-lived job through dev_launch, which records its group, and stops through dev_stop', () => {
+    expect(dev).not.toMatch(/\b(nohup|disown)\b/);
+    expect(dev).toMatch(/dev_launch "\$PIDS"/);
+    expect(dev).toMatch(/dev_stop "\$PIDS" "\$ROOT"/);
   });
 });
 
@@ -73,14 +72,14 @@ describe('dev.sh ios on Linux', () => {
   it('checks the machine before anything starts: a low inotify limit kills the emulators and Metro with EMFILE once the phone boots', () => {
     const doctor = ios.indexOf('iphone-linux doctor');
     expect(doctor).toBeGreaterThan(-1);
-    expect(doctor).toBeLessThan(ios.indexOf('npm run emulators'));
-    expect(doctor).toBeLessThan(ios.indexOf('npm run dev:web'));
+    expect(doctor).toBeLessThan(ios.indexOf('web_stack'));
+    expect(doctor).toBeLessThan(ios.indexOf('launch metro'));
   });
 
   it('stops after the stack is up, before Xcode is asked for anything', () => {
     const linux = ios.indexOf('"$(uname)" = Linux ]; then\n      echo');
-    expect(linux).toBeGreaterThan(ios.indexOf('npm run seed'));
-    expect(linux).toBeGreaterThan(ios.indexOf('expo start --port 8081'));
+    expect(linux).toBeGreaterThan(ios.indexOf('web_stack'));
+    expect(linux).toBeGreaterThan(ios.indexOf('expo start --port $METRO_PORT'));
     expect(linux).toBeLessThan(ios.indexOf('xcrun'));
     expect(ios.slice(linux, ios.indexOf('xcrun'))).toMatch(/exit 0/);
   });

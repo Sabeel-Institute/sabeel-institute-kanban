@@ -96,12 +96,15 @@ inspecting Firestore documents and Auth users directly.
 ## Just use `scripts/dev.sh`
 
 ```sh
-scripts/dev.sh status     # what is running, and which process owns each port
+scripts/dev.sh status     # what holds this checkout's ports and Metro's (sabeel-ci listeners)
 scripts/dev.sh stop       # stop what dev.sh started, and VERIFY the ports
 scripts/dev.sh web        # stop, start emulators + web, seed
 scripts/dev.sh android    # stop, start emulators + Metro for the device build
+scripts/dev.sh ios        # stop, start emulators + web + seed + Metro (+ the simulator on a Mac)
 scripts/dev.sh e2e        # stop, then run the full suite
 ```
+
+The same commands as the LMS's and the Time Tracker's.
 
 Always `stop` before starting anything. A stale emulator or Metro holding a port
 fails in ways that look like application bugs — `Could not start Authentication
@@ -111,11 +114,13 @@ trusting that a kill worked, because a silently-failed kill is exactly how a
 "cleared" port keeps serving yesterday's bundle.
 
 `stop` stops only what `dev.sh` started: each job runs in a process group of its
-own, recorded in `.dev-pids` (gitignored). Anything else holding one of this
-checkout's ports is reported with its pid and working directory and left
-running: stop it by that pid if it is yours. Metro's 8081 and idb's 10882 are
-shared with every other checkout on the machine, so `stop` never touches them,
-and `android`/`ios` refuse to start Metro while someone else holds 8081.
+own, recorded in `.dev-pids` (gitignored; ci-tools' README, "Shell helpers for
+an app's scripts"). Anything else holding one of this checkout's ports is
+reported with its pid and working directory and left running: stop it by that
+pid if it is yours. Metro's 8081 is shared with every other checkout on the
+machine, so `stop` never touches it, and `android`/`ios` refuse another
+checkout's Metro (`sabeel-ci preflight-metro`). Logs are
+`shots/dev-<job>.log`.
 
 ### Debugging habits that keep paying off
 
@@ -583,7 +588,8 @@ flowchart LR
 ```sh
 npx sabeel-ci iphone-linux doctor        # x86sim, the phone, nothing heavy beside it
 npx sabeel-ci iphone-linux start         # boots the phone unless it runs (30 to 45 s)
-npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact, installed
+npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact, installed, or:
+npx sabeel-ci iphone-linux build         # built here and installed (only a native change needs it)
 scripts/dev.sh ios                       # on Linux: doctor, then emulators + web + seed + Metro
 x86sim --phone sabeel launch com.sabeelinstitute.kanban
 npx sabeel-ci iphone-linux tap faisal --then Overview    # the dev sign-in row
@@ -634,8 +640,7 @@ What is Kanban's here:
   accessibility-extra-extra-extra-large` (#192 was found with it);
   `--appearance dark` changes nothing, the app is one light theme.
 - **A lost connection**: pause the emulator the app talks to by pid, never by
-  pattern: `bash -c 'source scripts/lib/procs.sh; port_pids "$(npx sabeel-ci
-  ports firestore)"'` names it, then `kill -STOP <pid>` and `kill -CONT <pid>`. A write shows at once, as it does
+  pattern: `npx sabeel-ci listeners firestore` names it, then `kill -STOP <pid>` and `kill -CONT <pid>`. A write shows at once, as it does
   offline, and the server has it three seconds after the resume.
 
 ### Screenshots for the user manual
