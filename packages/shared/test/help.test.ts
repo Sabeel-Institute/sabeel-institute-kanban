@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
   AGENT_FILMS,
@@ -33,6 +34,12 @@ describe('the help films', () => {
     expect(helpFilmUrl('board', 'phone', 'video')).toBe(`${HELP_FILMS_ORIGIN}/board-phone.mp4`);
     expect(HELP_FILMS_ORIGIN).toMatch(/^https:\/\/[^/]+$/);
     expect(HELP_VARIANTS).toEqual(['phone', 'computer']);
+  });
+
+  // `films publish` deploys to the site ci-tools.json names; the app plays from this one.
+  it('are published to the site they are played from', () => {
+    const settings = JSON.parse(readFileSync(new URL('../../../ci-tools.json', import.meta.url), 'utf8'));
+    expect(`https://${settings.films.publish.firebase}.web.app`).toBe(HELP_FILMS_ORIGIN);
   });
 
   // Both lists' files share one site, and one publish sends them together.

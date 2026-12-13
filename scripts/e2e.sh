@@ -23,8 +23,9 @@ cd "$(dirname "$0")/.."
 # (`npx sabeel-ci ports web`, `ports --project`, `jdk21`); no port is stated
 # here.
 
-# shellcheck source=scripts/lib/procs.sh
-. "$(dirname "$0")/lib/procs.sh"
+# ci-tools' process helpers (its README, "Shell helpers for an app's scripts").
+# shellcheck source=/dev/null
+. "$(dirname "$0")/../node_modules/@sabeel-institute/ci-tools/scripts/lib/procs.sh"
 if [ -z "$PORT_TOOL" ]; then
   echo "e2e.sh: neither ss nor lsof found; cannot check the web port" >&2
   exit 1

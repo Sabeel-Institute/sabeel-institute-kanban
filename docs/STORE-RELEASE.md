@@ -407,7 +407,9 @@ the vault is the upload key. The consequences (skill, decision 8):
 ### 10. Store checks
 
 `ios.config.usesNonExemptEncryption` is false; builds run on GitHub's
-`macos-26` runners (Xcode 26, iOS 26 SDK); `targetSdk` 36 and `minSdk` 24; both
+`xcode-27` runners (Xcode 27, the iOS 27 SDK App Store Connect requires from
+April 2027), with the scene life cycle that SDK needs turned on by
+expo-build-properties' `ios.enableSceneSupport` in `app/app.json`; `targetSdk` 36 and `minSdk` 24; both
 external-storage permissions removed with `tools:node="remove"`. Play
 registered `com.sabeelinstitute.kanban` for Android developer verification, and
 the APKs on the GitHub releases are Play's, under the same app signing key

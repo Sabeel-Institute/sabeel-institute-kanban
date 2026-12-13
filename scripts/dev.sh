@@ -10,7 +10,7 @@
 #                             simulator app (add --build to compile and install first).
 #                             On Linux there is no Xcode: it checks the machine
 #                             (`sabeel-ci iphone-linux doctor`), brings up the same
-#                             stack and stops there; the phone is agent-sim's
+#                             stack and stops there; the phone is x86Sim's
 #   scripts/dev.sh e2e        stop, then run the full suite (it manages its own)
 #
 # Why this exists: half a dozen debugging sessions were lost to a stale emulator
@@ -21,26 +21,20 @@ set -uo pipefail
 cd "$(dirname "$0")/.." || exit 1
 
 # This checkout's block, from ci-tools (`sabeel-ci ports` prints one
-# "<port> <name>" per line): what `status` reports and `stop` verifies. No port
-# is stated here; `sabeel-ci check-app` fails a script that states one.
+# "<port> <name>" per line): what `stop` verifies. No port is stated here;
+# `sabeel-ci check-app` fails a script that states one.
 PORTS=()
-LABELS=()
-while read -r port name; do
-  PORTS+=("$port")
-  LABELS+=("$name")
-done < <(npx --no sabeel-ci ports)
+while read -r port _; do PORTS+=("$port"); done < <(npx --no sabeel-ci ports)
 if [ "${#PORTS[@]}" -eq 0 ]; then
   echo "dev.sh: sabeel-ci ports gave no ports (npm ci first?)" >&2
   exit 1
 fi
 FIRESTORE_PORT=$(npx --no sabeel-ci ports firestore)
 WEB_PORT=$(npx --no sabeel-ci ports web)
-# Machine-wide ports every React Native checkout on the machine shares: Metro
-# (the Android emulator reaches the host at 10.0.2.2:8081, so it cannot move)
-# and idb. `status` shows who holds them; nothing here ever frees them, because
-# the holder may be another repo's session in the middle of a run.
-SHARED_PORTS=(8081 10882)
-SHARED_LABELS=("metro" "idb")
+# Machine-wide, shared by every React Native checkout: the Android emulator
+# reaches the host's Metro at 10.0.2.2 on this port, so it cannot move.
+# Nothing here frees it: the holder may be another repo's session.
+METRO_PORT=$(npx --no sabeel-ci ports metro)
 
 # The iOS simulator to drive. A name, not a UDID, so it survives a wiped device
 # set; override for a different size without editing this file.
@@ -49,196 +43,76 @@ IOS_SIM="${SK_IOS_SIM:-iPhone 17 Pro}"
 # the same bundle id as the App Store build, because they never coexist.
 IOS_BUNDLE_ID="com.sabeelinstitute.kanban"
 
-# Who holds a port, a pid's cwd, a group's members: one answer each, shared
-# with e2e.sh, whichever of ss/lsof the platform has. Refused up front when it
-# has neither — an empty answer must mean "nothing holds it", never "I could
-# not look", and `exit` inside a `$(...)` would end only the substitution.
-# shellcheck source=scripts/lib/procs.sh
-. scripts/lib/procs.sh
+# ci-tools' process helpers (README, "Shell helpers for an app's scripts"):
+# dev_launch starts each job in a process group of its own, recorded in
+# .dev-pids, and dev_stop stops exactly those, never by port or by name.
+# shellcheck source=/dev/null
+. node_modules/@sabeel-institute/ci-tools/scripts/lib/procs.sh
 if [ -z "$PORT_TOOL" ]; then
   echo "dev.sh: neither ss nor lsof found; cannot inspect ports" >&2
   exit 1
 fi
-
-# WHAT THIS SCRIPT STARTED, and the only thing `stop` ever stops.
-#
-# `launch` runs each long-lived job in a PROCESS GROUP of its own (`set -m`)
-# and records the group id here; `stop` signals exactly those groups and every
-# descendant of their members (npm -> firebase -> java, npm -> expo -> workers),
-# by parent pid, since a child can leave its group.
-# It does not free ports by number and matches nothing by name: Metro 8081 and
-# idb 10882 are shared with other checkouts on the same machine, and a pattern
-# such as `pkill -f idb_companion` reaches every session's processes at once.
 ROOT=$(pwd -P)
-PIDS_FILE="$ROOT/.dev-pids"
+PIDS=.dev-pids
+LOGS=shots
+launch() { dev_launch "$PIDS" "$LOGS/dev-$1.log" "${@:2}"; }
+stop() { dev_stop "$PIDS" "$ROOT" "${PORTS[@]}"; }
 
-launch() { # launch <log> <command...>
-  local log=$1 pid
-  shift
-  set -m
-  nohup "$@" >"$log" 2>&1 &
-  pid=$!
-  set +m
-  # Outlives this script: a backgrounded child that dies with its parent is a
-  # whole class of "it was running a second ago".
-  disown "$pid" 2>/dev/null || true
-  echo "$pid" >>"$PIDS_FILE"
-}
-
-status_line() { # status_line <label> <port> <note>; fails when nothing holds it
-  local pid
-  pid=$(port_pids "$2" | head -1)
-  [ -n "$pid" ] || return 1
-  printf '  %-12s %-6s pid %-8s %s%s\n' "$1" "$2" "$pid" \
-    "$(ps -o args= -p "$pid" 2>/dev/null | cut -c1-60)" "$3"
-}
-
-status() {
-  local any=0 i
-  for i in "${!PORTS[@]}"; do
-    status_line "${LABELS[$i]}" "${PORTS[$i]}" "" && any=1
-  done
-  for i in "${!SHARED_PORTS[@]}"; do
-    status_line "${SHARED_LABELS[$i]}" "${SHARED_PORTS[$i]}" "  (shared; never stopped here)" && any=1
-  done
-  if [ "$any" = 0 ]; then echo "  (nothing running)"; fi
-  return 0
-}
-
-stop() {
-  local pgid members pids="" m ours left p holder held=""
-  if [ -f "$PIDS_FILE" ]; then
-    while read -r pgid; do
-      [ -n "$pgid" ] || continue
-      members=$(group_pids "$pgid")
-      [ -n "$members" ] || continue
-      # A recorded group whose members are not in this checkout is a reused
-      # id (a reboot since), not ours: leave it alone.
-      ours=""
-      for m in $members; do
-        case "$(cwd_of "$m")" in "$ROOT"|"$ROOT"/*) ours=1 ;; esac
-      done
-      if [ -z "$ours" ]; then
-        echo "  group $pgid is no longer this checkout's; left alone" >&2
-        continue
-      fi
-      echo "  stopping group $pgid: $(ps -o args= -p "$pgid" 2>/dev/null | cut -c1-60)"
-      # The group AND every member's descendants: firebase starts the Firestore
-      # emulator's java DETACHED, in a group of its own, under its own pid.
-      for m in $members; do
-        pids="$pids $(pid_tree "$m" | tr '\n' ' ')"
-      done
-    done <"$PIDS_FILE"
-    # shellcheck disable=SC2046,SC2086 # word-split on purpose: a list of pids
-    left=$(terminate $(printf '%s\n' $pids | sort -u))
-    if [ -n "$left" ]; then
-      echo "  would not stop: $(echo "$left" | tr '\n' ' ')" >&2
-      return 1
-    fi
-    rm -f "$PIDS_FILE"
-  fi
-  # Verify rather than assume. Anything still on this checkout's ports was not
-  # started by this script (an emulator run by hand, a crashed e2e.sh): say who
-  # holds it and stop there. Freeing it is a decision for whoever started it.
-  for p in "${PORTS[@]}"; do
-    for holder in $(port_pids "$p"); do
-      held=1
-      echo "  $p held by pid $holder ($(cwd_of "$holder")): $(ps -o args= -p "$holder" 2>/dev/null | cut -c1-60)" >&2
-    done
-  done
-  if [ -n "$held" ]; then
-    echo "  not started by dev.sh; stop it by pid before starting anything" >&2
-    return 1
-  fi
-  echo "  this checkout's ports are clear"
-}
-
-# Metro's 8081 is shared, so it is never freed from here. If someone holds it,
-# say who and refuse: whoever holds 8081 serves their bundle to this app.
-metro_port_free() {
-  local holder
-  for holder in $(port_pids 8081); do
-    echo "  8081 is held by pid $holder ($(cwd_of "$holder")); not ours to stop, so no Metro" >&2
-    return 1
-  done
-  return 0
-}
-
-wait_for() { # wait_for <url> <label>
-  for _ in $(seq 1 60); do
-    curl -sf -o /dev/null "$1" && { echo "  $2 up"; return 0; }
-    sleep 3
-  done
-  echo "  $2 NEVER CAME UP" >&2; return 1
-}
-
-# Wait until the AUTH TRIGGER is registered, not merely until a port answers.
-#
-# This is load-bearing, and its absence cost two debugging sessions. Firestore
-# comes up seconds before the functions emulator finishes loading, so seeding as
-# soon as its port answers races `onUserCreate`. A sign-in that lands in that window
-# creates an auth account with NO user doc — and the app reads "auth account,
-# no profile" as a rejected non-org address and shows **Wrong account** forever.
-# Nothing looks broken: the emulators are up, the seed just "times out waiting
-# for New board", and re-running cannot fix it because onCreate never fires
-# twice for the same account.
-wait_for_auth_trigger() {
-  for _ in $(seq 1 60); do
-    grep -q 'onUserCreate.*auth function initialized' /tmp/sk-emulators.log 2>/dev/null \
-      && { echo "  auth trigger registered"; return 0; }
-    sleep 3
-  done
-  echo "  AUTH TRIGGER NEVER REGISTERED — seeding now would strand the account" >&2
+# Until Metro holds its port.
+wait_metro() {
+  for _ in $(seq 1 40); do [ -n "$(port_pids "$METRO_PORT")" ] && return 0; sleep 3; done
+  echo "  Metro never came up (log: $LOGS/dev-metro.log)" >&2
   return 1
 }
 
+# Emulators, the web dev server, and the seed. The seed signs in through the
+# web app, after onUserCreate is loaded: an account signed in before it never
+# gets its user doc, and the app shows Wrong account for good.
+web_stack() {
+  launch emulators npm run emulators
+  launch web npm run dev:web
+  dev_wait_url "http://127.0.0.1:${FIRESTORE_PORT}/" firestore || return 1
+  dev_wait_url "http://127.0.0.1:${WEB_PORT}/" web || return 1
+  dev_wait_auth_trigger "$LOGS/dev-emulators.log" || return 1
+  npm run seed
+}
+
 case "${1:-status}" in
-  status) echo "Ports:"; status ;;
+  status) npx --no sabeel-ci listeners ;;
   stop)   echo "Stopping:"; stop ;;
   web)
     echo "Stopping:"; stop || exit 1
-    launch /tmp/sk-emulators.log npm run emulators
-    launch /tmp/sk-web.log npm run dev:web
-    wait_for "http://127.0.0.1:${FIRESTORE_PORT}/" firestore || exit 1
-    wait_for "http://127.0.0.1:${WEB_PORT}/" web       || exit 1
-    wait_for_auth_trigger || exit 1
-    npm run seed || exit 1
-    echo "Ready: http://127.0.0.1:${WEB_PORT}  (logs: /tmp/sk-emulators.log /tmp/sk-web.log)"
+    web_stack || exit 1
+    echo "Ready: http://127.0.0.1:${WEB_PORT}  (logs: $LOGS/dev-emulators.log $LOGS/dev-web.log)"
     ;;
   android)
     echo "Stopping:"; stop || exit 1
-    metro_port_free || exit 1
-    launch /tmp/sk-emulators.log npm run emulators
-    wait_for "http://127.0.0.1:${FIRESTORE_PORT}/" firestore || exit 1
-    wait_for_auth_trigger || exit 1
-    launch /tmp/sk-metro.log bash -c \
-      'cd app && exec env EXPO_PUBLIC_USE_EMULATORS=1 npx expo start --dev-client --port 8081'
-    for _ in $(seq 1 40); do [ -n "$(port_pids 8081)" ] && break; sleep 3; done
-    echo "Metro on 8081 (log: /tmp/sk-metro.log). Launch the installed dev build."
+    npx --no sabeel-ci preflight-metro || exit 1
+    launch emulators npm run emulators
+    dev_wait_url "http://127.0.0.1:${FIRESTORE_PORT}/" firestore || exit 1
+    dev_wait_auth_trigger "$LOGS/dev-emulators.log" || exit 1
+    launch metro bash -c \
+      "cd app && exec env EXPO_PUBLIC_USE_EMULATORS=1 npx expo start --dev-client --port $METRO_PORT"
+    wait_metro || exit 1
+    echo "Metro on $METRO_PORT (log: $LOGS/dev-metro.log). Launch the installed dev build."
     ;;
   ios)
     echo "Stopping:"; stop || exit 1
     # Before anything starts: a low inotify limit kills the emulators, Metro and
     # the web server below with EMFILE once the phone boots, each naming its own file.
     if [ "$(uname)" = Linux ]; then npx --no sabeel-ci iphone-linux doctor || exit 1; fi
-    metro_port_free || exit 1
+    npx --no sabeel-ci preflight-metro || exit 1
     # The web server is not optional here even though nothing iOS uses it:
     # `seed-emulators.mjs` seeds by DRIVING the web app in a browser, so no web server
     # means no seed, and the simulator comes up signed in to an empty project.
-    launch /tmp/sk-emulators.log npm run emulators
-    launch /tmp/sk-web.log npm run dev:web
-    wait_for "http://127.0.0.1:${FIRESTORE_PORT}/" firestore || exit 1
-    wait_for "http://127.0.0.1:${WEB_PORT}/" web       || exit 1
-    wait_for_auth_trigger || exit 1
-    npm run seed || exit 1
-
-    launch /tmp/sk-metro.log bash -c \
-      'cd app && exec env EXPO_PUBLIC_USE_EMULATORS=1 npx expo start --port 8081'
-    for _ in $(seq 1 40); do [ -n "$(port_pids 8081)" ] && break; sleep 3; done
+    web_stack || exit 1
+    launch metro bash -c \
+      "cd app && exec env EXPO_PUBLIC_USE_EMULATORS=1 npx expo start --port $METRO_PORT"
+    wait_metro || exit 1
 
     if [ "$(uname)" = Linux ]; then
-      echo "Emulators, web, seed and Metro (8081) are up. The phone is agent-sim's: docs/DEV-TOOLING.md, \"An iPhone on Linux\"."
-      echo "  logs: /tmp/sk-emulators.log /tmp/sk-web.log /tmp/sk-metro.log"
+      echo "Emulators, web, seed and Metro ($METRO_PORT) are up. The phone is x86Sim's: npx sabeel-ci iphone-linux start, then iphone-linux build or app (docs/DEV-TOOLING.md, \"An iPhone on Linux\")."
+      echo "  logs: $LOGS/dev-emulators.log $LOGS/dev-web.log $LOGS/dev-metro.log"
       exit 0
     fi
 
@@ -286,7 +160,7 @@ case "${1:-status}" in
     xcrun simctl launch "$IOS_SIM" "$IOS_BUNDLE_ID" >/dev/null || exit 1
     open -a Simulator 2>/dev/null || true
     echo "Ready on $IOS_SIM. Tap 'faisal' on the dev sign-in row (already an admin)."
-    echo "  logs: /tmp/sk-emulators.log /tmp/sk-web.log /tmp/sk-metro.log"
+    echo "  logs: $LOGS/dev-emulators.log $LOGS/dev-web.log $LOGS/dev-metro.log"
     echo "  to script the UI: idb_companion --udid \$(xcrun simctl list devices | \\"
     echo "    grep -m1 '$IOS_SIM (' | grep -oE '[0-9A-F-]{36}')  # then: idb connect localhost <port>"
     ;;

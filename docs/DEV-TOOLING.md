@@ -78,8 +78,10 @@ interrupted run orphaned.
 > and fails a script or `package.json` that states one.
 >
 > **Metro's 8081 and idb's 10882 stay shared** — the Android emulator reaches the
-> host directly at `10.0.2.2:8081`, so that port cannot move. Concurrent *web*
-> work across repos is fine; concurrent *native* work is one session at a time.
+> host directly at `10.0.2.2:8081`, so that port cannot move. One Metro serves
+> one checkout's JavaScript to every phone, so concurrent *web* work across
+> repos is fine and *native* work is one app at a time; ci-tools' README,
+> "This machine", has the one-phone rule beside it.
 
 Leave it running. The Emulator UI is at http://127.0.0.1:61204 — useful for
 inspecting Firestore documents and Auth users directly.
@@ -94,12 +96,15 @@ inspecting Firestore documents and Auth users directly.
 ## Just use `scripts/dev.sh`
 
 ```sh
-scripts/dev.sh status     # what is running, and which process owns each port
+scripts/dev.sh status     # what holds this checkout's ports and Metro's (sabeel-ci listeners)
 scripts/dev.sh stop       # stop what dev.sh started, and VERIFY the ports
 scripts/dev.sh web        # stop, start emulators + web, seed
 scripts/dev.sh android    # stop, start emulators + Metro for the device build
+scripts/dev.sh ios        # stop, start emulators + web + seed + Metro (+ the simulator on a Mac)
 scripts/dev.sh e2e        # stop, then run the full suite
 ```
+
+The same commands as the LMS's and the Time Tracker's.
 
 Always `stop` before starting anything. A stale emulator or Metro holding a port
 fails in ways that look like application bugs — `Could not start Authentication
@@ -109,11 +114,13 @@ trusting that a kill worked, because a silently-failed kill is exactly how a
 "cleared" port keeps serving yesterday's bundle.
 
 `stop` stops only what `dev.sh` started: each job runs in a process group of its
-own, recorded in `.dev-pids` (gitignored). Anything else holding one of this
-checkout's ports is reported with its pid and working directory and left
-running: stop it by that pid if it is yours. Metro's 8081 and idb's 10882 are
-shared with every other checkout on the machine, so `stop` never touches them,
-and `android`/`ios` refuse to start Metro while someone else holds 8081.
+own, recorded in `.dev-pids` (gitignored; ci-tools' README, "Shell helpers for
+an app's scripts"). Anything else holding one of this checkout's ports is
+reported with its pid and working directory and left running: stop it by that
+pid if it is yours. Metro's 8081 is shared with every other checkout on the
+machine, so `stop` never touches it, and `android`/`ios` refuse another
+checkout's Metro (`sabeel-ci preflight-metro`). Logs are
+`shots/dev-<job>.log`.
 
 ### Debugging habits that keep paying off
 
@@ -554,8 +561,8 @@ gh workflow run native.yml --ref <branch> -f platform=ios -f flows=maestro/board
 ### The iPhone app on Linux
 
 The Native workflow's iPhone debug build runs on an iPhone simulator on this
-machine, through [agent-sim](https://github.com/Developing-Gamer/agent-sim)
-(Apple's iOS runtime translated to x86-64, drawn on the CPU). It is for seeing
+machine, through x86Sim (Apple's iOS runtime translated to x86-64, drawn on
+the CPU), as the phone `sabeel` that every app shares. It is for seeing
 and driving a change on an iPhone while it is written: rich text, pickers, the
 share sheet, a notification banner, the lock screen, text size. The iPhone
 flows on main stay the release gate, and a real phone still decides what only a
@@ -568,7 +575,7 @@ this section is what is specific to Kanban.
 flowchart LR
   CI["Native workflow<br/>native-ios-app-&lt;sha&gt;"] -- "iphone-linux app" --> P
   subgraph host["This machine"]
-    P["agent-sim phone<br/>com.sabeelinstitute.kanban"]
+    P["x86Sim phone sabeel<br/>com.sabeelinstitute.kanban"]
     M["Metro :8081<br/>EXPO_PUBLIC_USE_EMULATORS=1"]
     E["Firebase emulators<br/>127.0.0.1, this checkout's block"]
     W["web dev server<br/>seeds through a browser"]
@@ -579,11 +586,12 @@ flowchart LR
 ```
 
 ```sh
-npx sabeel-ci iphone-linux doctor        # inotify limit, no Android emulator, agent-sim
-npx sabeel-ci iphone-linux start         # boots the phone unless it runs (45 s)
-npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact, installed
+npx sabeel-ci iphone-linux doctor        # x86sim, the phone, nothing heavy beside it
+npx sabeel-ci iphone-linux start         # boots the phone unless it runs (30 to 45 s)
+npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact, installed, or:
+npx sabeel-ci iphone-linux build         # built here and installed (only a native change needs it)
 scripts/dev.sh ios                       # on Linux: doctor, then emulators + web + seed + Metro
-agent-sim launch com.sabeelinstitute.kanban
+x86sim --phone sabeel launch com.sabeelinstitute.kanban
 npx sabeel-ci iphone-linux tap faisal --then Overview    # the dev sign-in row
 ```
 
@@ -602,37 +610,37 @@ What is Kanban's here:
   emulators, so the saved session names an account the Auth emulator no longer
   holds, and a relaunched app shows the sign-in screen: tap `faisal` again.
   Nothing needs reinstalling (observed on the phone). Only an install clears
-  the app's own data: `agent-sim uninstall com.sabeelinstitute.kanban`, then
+  the app's own data: `x86sim --phone sabeel uninstall com.sabeelinstitute.kanban`, then
   `iphone-linux app`'s `.app` again (33 s).
 - **Deep links** are `sabeelkanban:///c/<card id>` and `sabeelkanban:///b/<board
   id>` (`app/src/links.ts`), through `iphone-linux open <url> --ready Overview`:
   a link sent while the JavaScript loads is dropped. An unknown card shows
   "Card unavailable".
-- **A push banner**: `agent-sim push com.sabeelinstitute.kanban payload.json`
+- **A push banner**: `x86sim --phone sabeel push com.sabeelinstitute.kanban payload.json`
   with the shape `functions/src/apns.ts` sends, `{"aps":{"alert":{"title":
   "...","body":"..."},"sound":"default"},"body":{"type":"mention","boardId":
   "<board id>","cardId":"<card id>"}}`. A card is a top-level `cards/<id>`
   document with a `boardId` field, not under its board. Send it with the app
-  in the background (`agent-sim press home`), wait two seconds, and tap the
-  banner at (201, 92): the card opens in half a second, or in 14 s from a
+  in the background (`x86sim --phone sabeel press home`), wait two seconds, and tap the
+  banner (at (201, 92) in points; `x86sim tap X Y` takes pixels, three to a
+  point): the card opens in half a second, or in 14 s from a
   stopped app. The debug build is unsigned, so it has no `aps-environment`
   and registers no push token: "Notifications are not enabled" and a LogBox
   toast about it are the build, not the app (`iphone-linux dismiss-toasts`).
-- **Attachments**: `agent-sim files push` and `agent-sim addmedia` put a
+- **Attachments**: `x86sim --phone sabeel documents add` and `x86sim --phone sabeel addmedia` put a
   document and a photo where the pickers find them. The pickers and the share
   sheet are other processes and take about ten and thirty seconds to draw the
   first time: wait for their text. The camera aborts the app on a simulator
   (it has none). #191 (pickers started from the "Where from?" sheet) and #193
   (the shared file's name) were found this way.
 - **Rich text**: the editor's content and the mention popover are not in
-  `agent-sim snapshot`; assert the stored result in the emulator, and look at a
+  `x86sim --phone sabeel snapshot`; assert the stored result in the emulator, and look at a
   screenshot.
-- **Text size and appearance**: `agent-sim env --content-size
+- **Text size and appearance**: `x86sim --phone sabeel env --content-size
   accessibility-extra-extra-extra-large` (#192 was found with it);
   `--appearance dark` changes nothing, the app is one light theme.
 - **A lost connection**: pause the emulator the app talks to by pid, never by
-  pattern: `bash -c 'source scripts/lib/procs.sh; port_pids "$(npx sabeel-ci
-  ports firestore)"'` names it, then `kill -STOP <pid>` and `kill -CONT <pid>`. A write shows at once, as it does
+  pattern: `npx sabeel-ci listeners firestore` names it, then `kill -STOP <pid>` and `kill -CONT <pid>`. A write shows at once, as it does
   offline, and the server has it three seconds after the resume.
 
 ### Screenshots for the user manual
@@ -676,65 +684,50 @@ More → Help plays short narrated films of the app at work, one per thing
 people do in it, each made twice: at a phone's 390 px (touches drawn as
 ripples) and at a computer's 1440 px (the pointer drawn as a dot that travels
 to what it clicks). The list is `HELP_VIDEOS` in `@sabeel/shared`;
-`scripts/tutorials/tutorials.mjs` scripts each one — who it signs in as, where
+`scripts/tutorials/tutorials.mjs` scripts each one: who it signs in as, where
 it starts, and for every step the line said and what is done while it is
-said — and `record.mjs` refuses to run if the two lists disagree.
+said. ci-tools narrates, records, encodes and publishes them (its README,
+"Help films", has how, and which steps run alone on this machine);
+`scripts/tutorials/films.mjs` holds what is Kanban's own, and ci-tools
+refuses to film while it and the list disagree.
 
 ```sh
-S=/tmp/help-films                                  # anywhere outside the repo
-node scripts/tutorials/lines.mjs > $S/lines.json
-uv run scripts/tutorials/tts.py --model 1.7B --speaker aiden --lines $S/lines.json --out $S/wav
-uv run scripts/tutorials/asr_check.py --lines $S/lines.json --wav $S/wav
-scripts/dev.sh web                                 # emulators + dev server + the accounts
-node scripts/tutorials/record.mjs --wav $S/wav --out $S/films [--only id,id] [--variant phone]
-node scripts/tutorials/publish.mjs --from $S/films  # every film, or none
+S=/tmp/help-films                                   # anywhere outside the repo
+npx sabeel-ci films tts --wav $S/wav                # the narration, alone on the machine
+npx sabeel-ci films asr --wav $S/wav                # checked, alone too
+scripts/dev.sh web                                  # emulators + dev server + the accounts
+npx sabeel-ci films record --wav $S/wav --out $S/films [--only id,id] [--variant phone]
+npx sabeel-ci films publish --from $S/films         # every film and the AI-assistant films, or none
 ```
 
-1. **Narration.** `tts.py` renders each line with Qwen3-TTS (1.7B
-   CustomVoice, speaker Aiden, a warm conversational instruction): a built-in
-   voice on this machine's CPU, about six seconds per second of speech, with
-   nothing cloned and nothing sent anywhere. Each WAV keeps the words it was
-   rendered from beside it (`<id>.txt`), so a reworded line is rendered again
-   on the next run, and `record.mjs` refuses narration that is not its
-   step's words. `asr_check.py` transcribes every line with Whisper and flags
-   one whose transcript strays from its script: delete its WAV and render it
-   again. **Run neither beside the dev stack**: the TTS model peaks near
-   12 GB, Whisper near 3 GB, and with the emulators and a browser up as well
-   they run a 15 GB machine out of memory.
-2. **Write the lines the way a colleague talks you through a screen**: whole
-   sentences, "you", contractions, and the reason where it helps. Never
-   labels read out in a row. Read a new line aloud before rendering it.
-3. **Recording.** `record.mjs` films the dev server, never an export (an
-   export draws no dev sign-in row), in the browser itself (`channel:
-   'chromium'`). Before every film it rebuilds the guide world
-   (`world.mjs`): Firestore emptied and written afresh with the Admin SDK —
-   five boards (two of them programs with the same lanes, for the lanes,
-   details and overview films), labels, comments, a year of Stats, and Amina
-   waiting for approval — and the accounts' claims reset, so what one film
-   changes is not in the next. Each world gives its boards and cards fresh
-   ids, and a film opens them through the world (`start: (w) =>
-   w.card(...)`): emptying
-   Firestore starts `onCardDeleted` for every old card, and one that ran
-   after the new world was written deleted the new card of the same id. The accounts themselves are the ones `scripts/dev.sh web`'s
-   seed makes; Auth keeps them across worlds. Each film signs in off camera in
-   a browser context of its own. The browser's `confirm` dialogs are drawn into
-   the page, since a dialog the browser paints is not in the video; the dev
-   sign-in row and the build stamp are hidden. **The phone cut is filmed from
-   a browser launched at `--force-device-scale-factor=2`**: a context's
-   `deviceScaleFactor` sharpens screenshots, not video. A step with `cut` is
-   in that cut alone, for what the two layouts do differently. Edit nothing
-   under `app/` while it films: the dev server reloads the page on every
-   change. A failed step leaves `.failed-<film>-<cut>.png` beside the films.
-4. **Encoding** is for phones on mobile data: H.264 High at level 4.1,
-   `-tune animation -preset slower -crf 28`, 24 frames a second, and the
-   speech mono at 64 kbps.
-5. **Publishing.** The films are not in git and do not ship with the app.
-   `publish.mjs` deploys every film's MP4 and captions to their own Hosting
-   site, `HELP_FILMS_ORIGIN` (`sabeel-kanban-help`), in one deploy; it checks
-   the whole set is there first, since a Hosting deploy replaces the site, and
-   reads every file back afterwards. The site sends `Access-Control-Allow-Origin:
-   *`, which the website's caption track needs, and answers range requests,
-   which an iPhone's player needs. Deploy Web never touches it.
+- **Write the lines the way a colleague talks you through a screen**: whole
+  sentences, "you", contractions, and the reason where it helps. Never
+  labels read out in a row. Read a new line aloud before rendering it.
+- **The dev server, never an export.** An export draws no dev sign-in row,
+  which every film signs in through off camera; `films record` stops when
+  the `web` port is not the dev server against the emulators. Edit nothing
+  under `app/` while it films: the dev server reloads the page on every
+  change.
+- **A fresh world per film** (`world.mjs`): Firestore emptied and written
+  afresh with the Admin SDK (five boards, two of them programs with the
+  same lanes, for the lanes, details and overview films; labels, comments, a
+  year of Stats; Amina waiting for approval) and the accounts' claims reset,
+  so what one film changes is not in the next. Each world gives its boards
+  and cards fresh ids, and a film opens them through the world (`start: (w)
+  => w.card(...)`): emptying Firestore starts `onCardDeleted` for every old
+  card, and one that ran after the new world was written deleted the new
+  card of the same id. The accounts are the ones `scripts/dev.sh web`'s seed
+  makes; Auth keeps them across worlds.
+- **Kanban's own moves** for a script (`films.mjs` `helpers`): `card`,
+  `editor`, `person`, `devSignIn`, `inDays`, and `key`/`unkey`, a key to the
+  overview's marks drawn over the screen in the app's colours.
+- **Publishing.** The films are not in git and do not ship with the app.
+  `films publish` deploys them to their own Hosting site, `HELP_FILMS_ORIGIN`
+  (`sabeel-kanban-help`, ci-tools.json `films.publish.firebase`; a shared
+  test holds the two together), in one deploy that replaces the site. The
+  site sends `Access-Control-Allow-Origin: *`, which the website's caption
+  track needs, and answers range requests, which an iPhone's player needs.
+  Deploy Web never touches it.
 
 Re-record a film, and publish, whenever a screen it shows changes.
 
@@ -746,8 +739,9 @@ to the connecting, cropped to the page (no tabs, bookmarks or taskbar), with
 every name, account, recent chat and other connector blurred and the steps
 written on screen, silent, one computer cut, no captions: H.264 High at level
 4.1, `-tune animation -preset slower -crf 24`, 24 frames a second. They sit
-beside the others on the films' site, as `<id>.mp4`, and `publish.mjs` takes
-them with the set, so a publish needs both files in its folder. Remake one
+beside the others on the films' site, as `<id>.mp4`, and `films publish`
+takes them with the set (the films module's `extras`), so a publish needs
+both files in its folder. Remake one
 when either site changes the steps it shows; the steps written on the Help
 page (`HelpAgentScreen.tsx`) follow the film.
 
