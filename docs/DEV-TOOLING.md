@@ -556,8 +556,8 @@ gh workflow run native.yml --ref <branch> -f platform=ios -f flows=maestro/board
 ### The iPhone app on Linux
 
 The Native workflow's iPhone debug build runs on an iPhone simulator on this
-machine, through [agent-sim](https://github.com/Developing-Gamer/agent-sim)
-(Apple's iOS runtime translated to x86-64, drawn on the CPU). It is for seeing
+machine, through x86Sim (Apple's iOS runtime translated to x86-64, drawn on
+the CPU), as the phone `sabeel` that every app shares. It is for seeing
 and driving a change on an iPhone while it is written: rich text, pickers, the
 share sheet, a notification banner, the lock screen, text size. The iPhone
 flows on main stay the release gate, and a real phone still decides what only a
@@ -570,7 +570,7 @@ this section is what is specific to Kanban.
 flowchart LR
   CI["Native workflow<br/>native-ios-app-&lt;sha&gt;"] -- "iphone-linux app" --> P
   subgraph host["This machine"]
-    P["agent-sim phone<br/>com.sabeelinstitute.kanban"]
+    P["x86Sim phone sabeel<br/>com.sabeelinstitute.kanban"]
     M["Metro :8081<br/>EXPO_PUBLIC_USE_EMULATORS=1"]
     E["Firebase emulators<br/>127.0.0.1, this checkout's block"]
     W["web dev server<br/>seeds through a browser"]
@@ -581,11 +581,11 @@ flowchart LR
 ```
 
 ```sh
-npx sabeel-ci iphone-linux doctor        # inotify limit, no Android emulator, agent-sim
-npx sabeel-ci iphone-linux start         # boots the phone unless it runs (45 s)
+npx sabeel-ci iphone-linux doctor        # x86sim, the phone, nothing heavy beside it
+npx sabeel-ci iphone-linux start         # boots the phone unless it runs (30 to 45 s)
 npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact, installed
 scripts/dev.sh ios                       # on Linux: doctor, then emulators + web + seed + Metro
-agent-sim launch com.sabeelinstitute.kanban
+x86sim --phone sabeel launch com.sabeelinstitute.kanban
 npx sabeel-ci iphone-linux tap faisal --then Overview    # the dev sign-in row
 ```
 
@@ -604,32 +604,33 @@ What is Kanban's here:
   emulators, so the saved session names an account the Auth emulator no longer
   holds, and a relaunched app shows the sign-in screen: tap `faisal` again.
   Nothing needs reinstalling (observed on the phone). Only an install clears
-  the app's own data: `agent-sim uninstall com.sabeelinstitute.kanban`, then
+  the app's own data: `x86sim --phone sabeel uninstall com.sabeelinstitute.kanban`, then
   `iphone-linux app`'s `.app` again (33 s).
 - **Deep links** are `sabeelkanban:///c/<card id>` and `sabeelkanban:///b/<board
   id>` (`app/src/links.ts`), through `iphone-linux open <url> --ready Overview`:
   a link sent while the JavaScript loads is dropped. An unknown card shows
   "Card unavailable".
-- **A push banner**: `agent-sim push com.sabeelinstitute.kanban payload.json`
+- **A push banner**: `x86sim --phone sabeel push com.sabeelinstitute.kanban payload.json`
   with the shape `functions/src/apns.ts` sends, `{"aps":{"alert":{"title":
   "...","body":"..."},"sound":"default"},"body":{"type":"mention","boardId":
   "<board id>","cardId":"<card id>"}}`. A card is a top-level `cards/<id>`
   document with a `boardId` field, not under its board. Send it with the app
-  in the background (`agent-sim press home`), wait two seconds, and tap the
-  banner at (201, 92): the card opens in half a second, or in 14 s from a
+  in the background (`x86sim --phone sabeel press home`), wait two seconds, and tap the
+  banner (at (201, 92) in points; `x86sim tap X Y` takes pixels, three to a
+  point): the card opens in half a second, or in 14 s from a
   stopped app. The debug build is unsigned, so it has no `aps-environment`
   and registers no push token: "Notifications are not enabled" and a LogBox
   toast about it are the build, not the app (`iphone-linux dismiss-toasts`).
-- **Attachments**: `agent-sim files push` and `agent-sim addmedia` put a
+- **Attachments**: `x86sim --phone sabeel documents add` and `x86sim --phone sabeel addmedia` put a
   document and a photo where the pickers find them. The pickers and the share
   sheet are other processes and take about ten and thirty seconds to draw the
   first time: wait for their text. The camera aborts the app on a simulator
   (it has none). #191 (pickers started from the "Where from?" sheet) and #193
   (the shared file's name) were found this way.
 - **Rich text**: the editor's content and the mention popover are not in
-  `agent-sim snapshot`; assert the stored result in the emulator, and look at a
+  `x86sim --phone sabeel snapshot`; assert the stored result in the emulator, and look at a
   screenshot.
-- **Text size and appearance**: `agent-sim env --content-size
+- **Text size and appearance**: `x86sim --phone sabeel env --content-size
   accessibility-extra-extra-extra-large` (#192 was found with it);
   `--appearance dark` changes nothing, the app is one light theme.
 - **A lost connection**: pause the emulator the app talks to by pid, never by
@@ -684,28 +685,27 @@ said — and `record.mjs` refuses to run if the two lists disagree.
 
 ```sh
 S=/tmp/help-films                                  # anywhere outside the repo
-node scripts/tutorials/lines.mjs > $S/lines.json
-uv run scripts/tutorials/tts.py --model 1.7B --speaker aiden --lines $S/lines.json --out $S/wav
-uv run scripts/tutorials/asr_check.py --lines $S/lines.json --wav $S/wav
+npx sabeel-ci films tts --wav $S/wav               # the narration, alone on the machine
+npx sabeel-ci films asr --wav $S/wav               # checked, alone too
 scripts/dev.sh web                                 # emulators + dev server + the accounts
 node scripts/tutorials/record.mjs --wav $S/wav --out $S/films [--only id,id] [--variant phone]
 node scripts/tutorials/publish.mjs --from $S/films  # every film, or none
 ```
 
-1. **Narration.** `tts.py` renders each line with Qwen3-TTS (1.7B
-   CustomVoice, speaker Aiden, a warm conversational instruction): a built-in
+1. **Narration.** `films tts` renders each line of
+   `scripts/tutorials/films.mjs` with Qwen3-TTS (1.7B CustomVoice, speaker
+   Aiden, a warm conversational instruction): a built-in
    voice on this machine's CPU, about six seconds per second of speech, with
    nothing cloned and nothing sent anywhere. Each WAV keeps the words it was
    rendered from beside it (`<id>.txt`), so a reworded line is rendered again
    on the next run, and `record.mjs` refuses narration that is not its
-   step's words. `asr_check.py` transcribes every line with Whisper and flags
+   step's words. `films asr` transcribes every line with Whisper and flags
    one whose transcript strays from its script: delete its WAV and render it
    again. **Each runs alone**: the TTS model peaks near 11 GB and Whisper
    near 4 GB (measured 2026-12-12), and with the emulators and a browser up
-   as well they run this machine out of memory. These scripts do not check,
-   so before each, `npx sabeel-ci emulator list` must name no process (its
-   adb lines aside): no phone, no emulators, no other narration. Only when
-   the user has asked for them together does one run beside the others.
+   as well they run this machine out of memory. Both refuse beside a phone,
+   the emulators or each other, unless the user has asked for that
+   (`--user-override`).
 2. **Write the lines the way a colleague talks you through a screen**: whole
    sentences, "you", contractions, and the reason where it helps. Never
    labels read out in a row. Read a new line aloud before rendering it.

@@ -8,8 +8,8 @@
  * Needs the dev stack, as the manual's screenshots do: `scripts/dev.sh web`
  * (the emulators, the Expo dev server on the `web` port, and the seed whose
  * dev sign-ins make the accounts) — not an export, which draws no dev
- * sign-in row. And the narration rendered first (`tts.py`), because each step
- * lasts as long as its line: the action runs while the line is said, and the
+ * sign-in row. And the narration rendered first (`sabeel-ci films tts`),
+ * because each step lasts as long as its line: the action runs while the line is said, and the
  * next step waits for the line to end. See "The help films" in
  * docs/DEV-TOOLING.md.
  *
@@ -29,7 +29,7 @@ import { HELP_VARIANTS, HELP_VIDEOS, addDays, todayInOrgTz } from '@sabeel/share
 import { PORTS } from '../lib/emulators.mjs';
 import { settle } from '../lib/signin.mjs';
 import { TUTORIALS } from './tutorials.mjs';
-import { lineId } from './lines.mjs';
+import { lineId } from '@sabeel-institute/ci-tools/lib/films/record.mjs';
 import { buildWorld, setAccess } from './world.mjs';
 
 const WEB = `http://127.0.0.1:${PORTS.web}/`;
@@ -432,11 +432,11 @@ async function film(browsers, tut, variant) {
   const durations = tut.steps.map((step, i) => {
     const wav = join(WAV, `${lineId(tut.id, i)}.wav`);
     const said = join(WAV, `${lineId(tut.id, i)}.txt`);
-    if (!existsSync(wav) || !existsSync(said)) throw new Error(`no narration for ${lineId(tut.id, i)} — render it with tts.py first`);
+    if (!existsSync(wav) || !existsSync(said)) throw new Error(`no narration for ${lineId(tut.id, i)} — render it with npx sabeel-ci films tts first`);
     // THE WORDS, NOT THE ID. A line reworded after it was rendered keeps its id,
     // and with it a WAV of the old words under captions of the new ones.
     if (readFileSync(said, 'utf8') !== step.say) {
-      throw new Error(`the narration for ${lineId(tut.id, i)} is of other words — render it again with tts.py`);
+      throw new Error(`the narration for ${lineId(tut.id, i)} is of other words — render it again with npx sabeel-ci films tts`);
     }
     return seconds(wav);
   });

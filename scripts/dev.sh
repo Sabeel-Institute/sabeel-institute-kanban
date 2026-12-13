@@ -10,7 +10,7 @@
 #                             simulator app (add --build to compile and install first).
 #                             On Linux there is no Xcode: it checks the machine
 #                             (`sabeel-ci iphone-linux doctor`), brings up the same
-#                             stack and stops there; the phone is agent-sim's
+#                             stack and stops there; the phone is x86Sim's
 #   scripts/dev.sh e2e        stop, then run the full suite (it manages its own)
 #
 # Why this exists: half a dozen debugging sessions were lost to a stale emulator
@@ -237,7 +237,7 @@ case "${1:-status}" in
     for _ in $(seq 1 40); do [ -n "$(port_pids 8081)" ] && break; sleep 3; done
 
     if [ "$(uname)" = Linux ]; then
-      echo "Emulators, web, seed and Metro (8081) are up. The phone is agent-sim's: docs/DEV-TOOLING.md, \"An iPhone on Linux\"."
+      echo "Emulators, web, seed and Metro (8081) are up. The phone is x86Sim's (sabeel-ci iphone-linux start): docs/DEV-TOOLING.md, \"An iPhone on Linux\"."
       echo "  logs: /tmp/sk-emulators.log /tmp/sk-web.log /tmp/sk-metro.log"
       exit 0
     fi

@@ -4,7 +4,7 @@
     ".": {
       "entry": [
         "scripts/*.mjs",
-        "scripts/tutorials/{record,publish,lines}.mjs"
+        "scripts/tutorials/{record,publish,films}.mjs"
       ],
       "project": [
         "scripts/**/*.mjs"
