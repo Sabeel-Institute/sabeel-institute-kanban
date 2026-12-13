@@ -78,8 +78,10 @@ interrupted run orphaned.
 > and fails a script or `package.json` that states one.
 >
 > **Metro's 8081 and idb's 10882 stay shared** — the Android emulator reaches the
-> host directly at `10.0.2.2:8081`, so that port cannot move. Concurrent *web*
-> work across repos is fine; concurrent *native* work is one session at a time.
+> host directly at `10.0.2.2:8081`, so that port cannot move. One Metro serves
+> one checkout's JavaScript to every phone, so concurrent *web* work across
+> repos is fine and *native* work is one app at a time; ci-tools' README,
+> "This machine", has the one-phone rule beside it.
 
 Leave it running. The Emulator UI is at http://127.0.0.1:61204 — useful for
 inspecting Firestore documents and Auth users directly.
@@ -698,9 +700,12 @@ node scripts/tutorials/publish.mjs --from $S/films  # every film, or none
    on the next run, and `record.mjs` refuses narration that is not its
    step's words. `asr_check.py` transcribes every line with Whisper and flags
    one whose transcript strays from its script: delete its WAV and render it
-   again. **Run neither beside the dev stack**: the TTS model peaks near
-   12 GB, Whisper near 3 GB, and with the emulators and a browser up as well
-   they run a 15 GB machine out of memory.
+   again. **Each runs alone**: the TTS model peaks near 11 GB and Whisper
+   near 4 GB (measured 2026-12-12), and with the emulators and a browser up
+   as well they run this machine out of memory. These scripts do not check,
+   so before each, `npx sabeel-ci emulator list` must name no process (its
+   adb lines aside): no phone, no emulators, no other narration. Only when
+   the user has asked for them together does one run beside the others.
 2. **Write the lines the way a colleague talks you through a screen**: whole
    sentences, "you", contractions, and the reason where it helps. Never
    labels read out in a row. Read a new line aloud before rendering it.

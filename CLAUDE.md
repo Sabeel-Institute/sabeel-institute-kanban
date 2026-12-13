@@ -834,7 +834,8 @@ a new machine.
   `scripts/dev.sh ios` run the Native workflow's debug build on an iPhone
   simulator on this machine (agent-sim), against Metro and the emulators here,
   for seeing a change on an iPhone, not a gate. It holds about 8 GB, so never
-  with the AVD (`doctor` refuses). `docs/DEV-TOOLING.md`, "The iPhone app on
+  with the AVD: `start` refuses beside one, and `emulator headless` beside
+  the phone, unless the user has asked for both (`--user-override`). `docs/DEV-TOOLING.md`, "The iPhone app on
   Linux"; ci-tools' README, "An iPhone on Linux", for the commands, timings and
   where it differs from a phone.
 - **Metro port 8081 is shared with the sibling RN projects on this machine** — the one emulator-facing port that is NOT in the block above, and cannot be
@@ -1001,23 +1002,18 @@ Plus **before a release**, and whenever Faisal asks. That pre-release pass is
 mandatory, not optional — see `docs/PHASE_STATUS.md` 2026-07-30 for the shape of
 one that was actually executed.
 
-**Check who owns the AVD before booting it.** There is one `tb_emu` on this
-machine and all three Sabeel repos default to it, so a boot can walk into
-another session's run. `npx sabeel-ci emulator headless` refuses to boot it
-twice and names the process running it; to look first:
-
-```sh
-ps -eo pid=,args= | awk '$2 ~ /qemu-system/'   # empty = no AVD running
-```
-
-It tests the program run, as `sabeel-ci emulator` does: a pattern over the
-whole command line also matches `earlyoom`, whose arguments name
-`qemu-system-x86`. Use that, not `adb devices` — `adb devices` *starts* a daemon as a side effect,
-and a live adb server does **not** mean an emulator is running. If one is
-already running it belongs to someone else: ask before killing it or starting a
-second. The box has 15 GiB of RAM and a 16 GiB swapfile, so a second AVD (~5 GB)
-will swap rather than be killed outright — and an AVD that is swapping is slower
-than the software renderer already is.
+**One phone at a time on this machine.** Every app's sessions share it, and
+`tb_emu` is the one AVD all three repos default to. `npx sabeel-ci emulator
+headless` (and `window`) refuses while any Android emulator, an iPhone
+simulator or the films' narration runs, and names what runs and the
+directory it was started in; `npx sabeel-ci emulator list` shows the same
+without booting anything. What runs may be another session's: use it, or ask
+before stopping it. Pass `--user-override` only when the user has asked, in
+this conversation, to run more than one at once. Start an emulator through
+`sabeel-ci emulator`, never with the `emulator` program directly, which skips
+the check. A live adb server does **not** mean an emulator runs: `adb
+devices` starts one as a side effect. The machine's memory, earlyoom and the
+rest of the rules: ci-tools' README, "This machine".
 
 **Why this is safe, and exactly where it is not.** react-native-web resolves
 flexbox through the browser's engine, so a narrow viewport tests *your layout
