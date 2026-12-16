@@ -1491,6 +1491,15 @@ stay.
 The changes you would notice, newest release first. Fixes for things that
 looked or behaved wrong are listed too, so you know a problem you met is gone.
 
+## 0.31.1 — December 2026
+
+- **Stats charts line up properly.** The numbers on the left and the
+  horizontal gridlines sit level with the bars, including in browsers that
+  show a horizontal scrollbar.
+- **Opening a board from a Stats bar and coming Back keeps that bar in view**,
+  so the chart, the figure above it and the breakdown still describe the same
+  bar.
+
 ## 0.31.0 — December 2026
 
 - **Stats charts scale to the bars you're looking at.** When one bar is much
