@@ -206,7 +206,10 @@ console.log(`  seeded ${months.size} month documents, ${seededCards} cards creat
 // ---- Drive -----------------------------------------------------------------
 await mkdir(SHOTS, { recursive: true });
 installFailureHook('stats-e2e');
-const browser = await chromium.launch();
+// Keep classic scrollbars, which reserve vertical space in the horizontal
+// scroller: Playwright's default `--hide-scrollbars` would hide the very
+// browser chrome that broke the chart-axis geometry.
+const browser = await chromium.launch({ ignoreDefaultArgs: ['--hide-scrollbars'] });
 let page;
 
 /** Every axis label currently drawn, in order, with its x position and width. */
@@ -265,6 +268,7 @@ async function chartState(p) {
         ? {
             left: scroller.scrollLeft,
             max: Math.max(0, scroller.scrollWidth - scroller.clientWidth),
+            reservedHeight: scroller.offsetHeight - scroller.clientHeight,
           }
         : null,
       bars,
@@ -541,6 +545,11 @@ try {
         Math.abs(opened.scroll.left - opened.scroll.max) <= 1 &&
         Number(opened.axis[0]) < 80,
       JSON.stringify({ scroll: opened.scroll, top: opened.axis[0] }),
+    );
+    check(
+      'the chart is tested with a space-taking horizontal scrollbar',
+      opened.scroll !== null && opened.scroll.reservedHeight > 0,
+      JSON.stringify(opened.scroll),
     );
     await scrollChart(page, { mode: 'end' });
     await page.waitForTimeout(500);
