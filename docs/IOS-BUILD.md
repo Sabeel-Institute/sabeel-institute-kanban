@@ -3,8 +3,9 @@
 The app is one Expo codebase on **three** surfaces: web, Android and iOS.
 This file is the iOS half. The project has no Mac of its own: GitHub's macOS
 runners build, sign and upload every iOS release (§ Builds on GitHub) and run
-the simulator flows. The sections on building locally are for a Mac with Xcode,
-when one is used.
+the simulator flows. Local simulator development runs on this Linux machine
+through x86Sim (§ Local iPhone on Linux); the sections on building locally on a
+Mac with Xcode remain for archive/signing work and when a Mac is used.
 
 Read the two rules under "Before you touch anything" first. Both destroy work
 silently, and neither announces itself.
@@ -110,7 +111,36 @@ finds it describes a different app, and sign-in fails in ways that look like a
 network or credential problem. Firebase **cannot rename a bundle id** — the fix
 is always a new iOS app registration and a fresh plist.
 
+## Local iPhone on Linux
+
+On the Linux development machine the iOS simulator is **x86Sim** (Apple's iOS
+runtime on x86-64, drawn on the CPU), as the shared phone `sabeel`. Kanban's
+specifics are in `docs/DEV-TOOLING.md` § "The iPhone app on Linux"; the install,
+timings, resource limits and detailed commands are in ci-tools' README
+§ "An iPhone on Linux". The debug app loads its JavaScript from Metro, so a
+JavaScript change needs no rebuild: only a native change needs `iphone-linux
+build` (`npx sabeel-ci native-build ios`).
+
+```sh
+npx sabeel-ci iphone-linux doctor        # x86sim, the phone, nothing heavy beside it
+npx sabeel-ci iphone-linux start         # boots the phone unless it runs
+npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact
+npx sabeel-ci iphone-linux build         # or build and install here (native changes only)
+scripts/dev.sh ios                       # doctor, then emulators + web + seed + Metro
+npx sabeel-ci iphone-linux tap faisal --then Overview
+npx sabeel-ci iphone-linux open 'sabeelkanban:///b/<board id>' --ready Overview
+```
+
+It is for seeing and driving a change on an iPhone; the iPhone flows Native
+runs on main remain the release gate. It never boots beside an Android emulator
+or another iPhone. Release and TestFlight builds still come from GitHub CI
+(`ios.yml`), and `sabeel-ci build-ios` archive/signing still requires macOS:
+nothing uploads from Linux.
+
 ## First build on a Mac
+
+The rest of this section is the macOS/Xcode local loop. On Linux use the x86Sim
+commands above and `docs/DEV-TOOLING.md` instead.
 
 ### Tooling the local dev loop needs
 
@@ -146,6 +176,13 @@ scripts/dev.sh ios          # or: npm run dev:ios
 scripts/dev.sh ios --build  # compile and install first
 scripts/dev.sh stop         # stop what dev.sh started; never Metro or idb
 ```
+
+On Linux the same `scripts/dev.sh ios` takes the x86Sim path: it runs
+`iphone-linux doctor`, then the emulators, web server, seed and Metro, and the
+phone's app is installed with `npx sabeel-ci iphone-linux app` (or built with
+`iphone-linux build`). See `docs/DEV-TOOLING.md` and ci-tools' README for the
+commands and limits; the Mac-only loop below is `expo run:ios`, `xcrun simctl`
+and `idb`.
 
 It stops everything, starts the emulators, the web server and Metro, seeds,
 boots the simulator and launches the app. **The web server is started even
@@ -442,6 +479,11 @@ Two of these are traps, both because the JS bundle is **Hermes bytecode**:
 Sign-in **can** be exercised on the simulator: Google Sign-In opens a web session
 and comes back through the URL scheme, which is precisely the thing most likely
 to be misconfigured.
+
+On the Linux x86Sim phone, the unsigned debug build carries no `aps-environment`
+and receives no sandbox APNs push; `x86sim --phone sabeel push ...` proves the
+banner renders and routes, not the APNs key or token (`docs/DEV-TOOLING.md`).
+The outside-tap limit below applies there too, and the camera is absent.
 
 **Push mostly can** — see "Push on the simulator" below. What it cannot do is
 a tap from OUTSIDE the app: a headless simulator's SpringBoard drops synthetic
