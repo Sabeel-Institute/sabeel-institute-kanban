@@ -455,6 +455,12 @@ the team.
 
 ## Deploy log
 
+### 2026-12-16 — A Stats axis that lines up, and a selected bar that stays in view — v0.31.1
+
+- **Stats charts line up properly.** The value labels and gridlines now sit level with the bars, including in browsers that draw a horizontal scrollbar. A quiet stretch with no activity shows only the baseline rather than extra unlabelled rules.
+- **Open a board from a Stats bar and come Back:** the selected bar stays in view (the readout and breakdown still describe it) instead of the chart jumping to the recent end.
+- Backend: the functions lockfile now installs the patched fast-xml-parser 5.12.1; deploy the functions with the web. No rules or indexes change. The version floor stays at 0.27.1.
+
 ### 2026-12-15 — A readable Stats scale, and dependency maintenance — v0.31.0
 
 - **Stats charts scale to the bars you're looking at.** When one bar is much taller than the rest — an old import spike — the other bars stay readable: the vertical scale fits the bars in view and follows you as you scroll sideways, with the numbers on the left always showing the current scale. A quiet stretch with no activity shows a single zero at the bottom. A chart that fits on screen keeps one scale for every bar, as before.
