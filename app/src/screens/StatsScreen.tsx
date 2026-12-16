@@ -415,6 +415,13 @@ export function StatsScreen({ user }: { user: SessionUser }) {
 // ---- The chart -------------------------------------------------------------
 
 const PLOT_H = 168;
+/** Height of the axis tick under each bar, and the gap making room for the date row. */
+const TICK_H = 4;
+const TICK_GAP = 1;
+const TICK_SPACE = TICK_H + TICK_GAP;
+const AXIS_LABEL_H = 16;
+/** The fixed height of the bars-plus-labels plot box, independent of scrollbar chrome. */
+const CHART_H = PLOT_H + TICK_SPACE + AXIS_LABEL_H;
 /**
  * The floor on bar width. Below about this the bar stops being a tappable
  * target and starts being a tally mark — so bars never shrink past it, and the
@@ -608,8 +615,10 @@ function Chart({
   const showValues = barW >= 24 && String(max).length <= 3;
 
   const chosen = points.find((p) => p.start === selected) ?? null;
+  const selectedIndex = chosen ? points.indexOf(chosen) : -1;
 
   const grid = calendarGrid(points, bucketing);
+  const gridLines = max === 0 ? [0] : [0, 0.5, 1];
 
   const plot = (
     <View
@@ -661,20 +670,18 @@ function Chart({
         const raw = max === 0 ? 0 : (p.value / max) * PLOT_H;
         // A positive bar has no meaningful height while the visible scale is
         // zero: it is off screen (a bar in view would make max positive), and
-        // a 3px sliver there can flash into view for a frame as a drag brings
-        // it in. The clamp covers the other one-frame case: a fast drag puts a
-        // newly visible tall bar on screen before the throttled scroll state
-        // catches up.
+        // any positive sliver there can flash into view for a frame as a drag
+        // brings it in. The clamp covers the other one-frame case: a fast drag
+        // puts a newly visible tall bar on screen before the throttled scroll
+        // state catches up.
         const h =
-          max === 0
-            ? inProgress
+          p.value > 0
+            ? max === 0
+              ? 0
+              : Math.max(3, Math.min(PLOT_H, Math.round(raw)))
+            : inProgress
               ? 6
-              : 0
-            : p.value > 0
-              ? Math.max(3, Math.min(PLOT_H, Math.round(raw)))
-              : inProgress
-                ? 6
-                : 0;
+              : 0;
         const labelText = axis.get(i) ?? '';
         const labelled = labelText !== '';
 
@@ -805,12 +812,16 @@ function Chart({
         <View style={styles.plotWrap} testID="stats-plot">
           {/* Gridlines sit BEHIND the bars and stop at the baseline. */}
           <View pointerEvents="none" style={styles.grid}>
-            {[0, 0.5, 1].map((f) => (
+            {gridLines.map((f) => (
               <View
                 key={f}
+                testID="stats-gridline"
                 style={[
                   styles.gridLine,
-                  { bottom: AXIS_LABEL_H + f * PLOT_H, backgroundColor: t.border.subtle },
+                  {
+                    bottom: TICK_SPACE + AXIS_LABEL_H + f * PLOT_H,
+                    backgroundColor: t.border.subtle,
+                  },
                 ]}
               />
             ))}
@@ -830,11 +841,25 @@ function Chart({
               // Newest at the right, and start there: the recent end is what
               // anyone opens this for.
               onContentSizeChange={(w) => {
-                scroller.current?.scrollToEnd({ animated: false });
+                const edge = Math.max(0, w - avail);
+                // A selected bar restored after Back, or kept through a resize,
+                // stays in view; with no selection start at the recent end.
+                const target =
+                  selectedIndex >= 0
+                    ? Math.min(
+                        edge,
+                        Math.max(0, pad + selectedIndex * pitch - (avail - barW) / 2),
+                      )
+                    : edge;
+                if (selectedIndex >= 0) {
+                  scroller.current?.scrollTo({ x: target, animated: false });
+                } else {
+                  scroller.current?.scrollToEnd({ animated: false });
+                }
                 // `onScroll` does not fire for a programmatic jump on every
                 // platform, so seed the offset or every label stays hidden
                 // until the first drag.
-                setScrollX(Math.max(0, w - avail));
+                setScrollX(target);
               }}
             >
               {plot}
@@ -1019,8 +1044,6 @@ function describeBucket(p: StatsPoint, bucketing: StatsBucketing): string {
   if (bucketing === 'week') return `week of ${long}`;
   return `${MONTH_NAMES[Number(m) - 1]} ${y}`;
 }
-
-const AXIS_LABEL_H = 16;
 
 // ---- The breakdown under a selected bar ------------------------------------
 
@@ -1395,11 +1418,11 @@ const styles = StyleSheet.create({
   /** Within one group. Applies to the wrapped rows too, so chips never crowd. */
   chipGroup: { flexDirection: 'row', flexWrap: 'wrap', gap: space.sm },
   readout: { minHeight: 22, justifyContent: 'center' },
-  chartRow: { flexDirection: 'row', alignItems: 'flex-end' },
+  chartRow: { flexDirection: 'row', alignItems: 'flex-start' },
   axis: {
     width: AXIS_W,
-    height: PLOT_H + AXIS_LABEL_H,
-    paddingBottom: AXIS_LABEL_H,
+    height: CHART_H,
+    paddingBottom: TICK_SPACE + AXIS_LABEL_H,
     justifyContent: 'space-between',
     alignItems: 'flex-end',
     paddingRight: space.xs,
@@ -1407,15 +1430,15 @@ const styles = StyleSheet.create({
   axisValue: { lineHeight: 12 },
   /** An all-zero window has one zero at the baseline, not three stacked zeros. */
   axisAtBottom: { justifyContent: 'flex-end' },
-  plotWrap: { flex: 1, justifyContent: 'flex-end' },
-  grid: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
+  plotWrap: { flex: 1 },
+  grid: { position: 'absolute', top: 0, left: 0, right: 0, height: CHART_H },
   gridLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },
   plot: { flexDirection: 'row', alignItems: 'flex-end', gap: BAR_GAP },
   column: { alignItems: 'center' },
   barSlot: { height: PLOT_H, justifyContent: 'flex-end', alignItems: 'center' },
   value: { lineHeight: 12 },
   bar: { borderTopLeftRadius: radius.sm, borderTopRightRadius: radius.sm },
-  tick: { width: StyleSheet.hairlineWidth, height: 4, marginBottom: 1 },
+  tick: { width: StyleSheet.hairlineWidth, height: TICK_H, marginBottom: TICK_GAP },
   vgrid: { position: 'absolute', top: 0, left: 0, right: 0, height: PLOT_H },
   vline: { position: 'absolute', top: 0, bottom: 0, width: StyleSheet.hairlineWidth },
   vlineMajor: { width: 1 },
