@@ -22,6 +22,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { captureFailure, installFailureHook, watchPage } from './lib/failure.mjs';
 
 const tally = tryAgainTally();
 const BASE = process.env.E2E_BASE ?? `http://127.0.0.1:${PORTS.web}/`;
@@ -173,11 +174,13 @@ async function cardId(title) {
 }
 
 await mkdir(SHOTS, { recursive: true });
+installFailureHook('lanes-e2e');
 const browser = await chromium.launch();
 const dialogs = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
   const page = await ctx.newPage();
+  watchPage(page);
   page.on('pageerror', (e) => check('no page error', false, String(e).slice(0, 120)));
   // Confirmations are accepted, and remembered for the checks that read them.
   page.on('dialog', (d) => {
@@ -1104,6 +1107,9 @@ try {
   }
 
   await ctx.close();
+} catch (e) {
+  await captureFailure(e);
+  throw e;
 } finally {
   await browser.close();
 }

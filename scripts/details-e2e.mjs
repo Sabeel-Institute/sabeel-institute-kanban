@@ -19,6 +19,7 @@ import { RULES_VERSION } from '@sabeel/shared';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { captureFailure, installFailureHook, watchPage } from './lib/failure.mjs';
 
 const tally = tryAgainTally();
 const BASE = process.env.E2E_BASE ?? `http://127.0.0.1:${PORTS.web}/`;
@@ -59,11 +60,13 @@ async function fillThen(page, locator, value, act) {
 }
 
 const BOARD = 'Details Program';
+installFailureHook('details-e2e');
 const browser = await chromium.launch();
 const dialogs = [];
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
   const page = await ctx.newPage();
+  watchPage(page, 'faisal');
   page.on('pageerror', (e) => check('no page error', false, String(e).slice(0, 120)));
   page.on('dialog', (d) => {
     dialogs.push(d.message());
@@ -399,6 +402,7 @@ try {
   // ---- A member reads them --------------------------------------------------------
   const mctx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
   const mpage = await mctx.newPage();
+  watchPage(mpage, 'omar');
   await mpage.goto(BASE, { waitUntil: 'networkidle' });
   await mpage.getByText('Dev sign-in (emulator only)').waitFor({ timeout: 20000 });
   await mpage.getByRole('button', { name: 'omar', exact: true }).click();
@@ -434,6 +438,9 @@ try {
       (await mpage.getByLabel('Start date', { exact: true }).count()) === 0,
   );
   await mctx.close();
+} catch (e) {
+  await captureFailure(e);
+  throw e;
 } finally {
   await browser.close();
 }

@@ -27,6 +27,7 @@ import { RULES_VERSION } from '@sabeel/shared';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { captureFailure, installFailureHook, watchPage } from './lib/failure.mjs';
 
 const tally = tryAgainTally();
 const BASE = process.env.E2E_BASE ?? `http://127.0.0.1:${PORTS.web}/`;
@@ -134,6 +135,7 @@ async function card(boardId, n, lane, columnId, dueDate, by) {
 async function signIn(browser, who) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
   const page = await ctx.newPage();
+  watchPage(page, who);
   page.on('pageerror', (e) => check(`no page error (${who})`, false, String(e).slice(0, 120)));
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.getByText('Dev sign-in (emulator only)').waitFor({ timeout: 20000 });
@@ -144,6 +146,7 @@ async function signIn(browser, who) {
 
 const overviewButton = (page) => page.getByRole('button', { name: 'Overview', exact: true });
 
+installFailureHook('overview-e2e');
 const browser = await chromium.launch();
 try {
   // ---- An admin with no board yet ---------------------------------------------------
@@ -627,6 +630,9 @@ try {
   check('a member sees only the boards they are on', same(got, MINE), flat(got));
   check('and what one person hides stays hidden from them alone', got.flat().includes('Gamma Circle'));
   await octx.close();
+} catch (e) {
+  await captureFailure(e);
+  throw e;
 } finally {
   await browser.close();
 }

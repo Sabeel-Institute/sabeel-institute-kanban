@@ -511,10 +511,11 @@ function Chart({
   const t = useTheme();
   const scroller = useRef<ScrollView>(null);
   const [width, setWidth] = useState(0);
-  const [scrollX, setScrollX] = useState(0);
+  // Start at the recent end even before the content's width is known: the
+  // scroll view seeds its real offset in onContentSizeChange, and starting at
+  // zero flashed the oldest bars' scale for a frame after layout.
+  const [scrollX, setScrollX] = useState(Number.POSITIVE_INFINITY);
   const spec = STATS_METRICS.find((m) => m.key === metric)!;
-  const peak = Math.max(...points.map((p) => p.value), 0);
-  const max = niceMax(peak);
 
   const onLayout = (e: LayoutChangeEvent) => setWidth(e.nativeEvent.layout.width);
 
@@ -553,6 +554,39 @@ function Chart({
   const pitch = barW + gap;
 
   const pad = scrolls ? LABEL_W / 2 : 0;
+  // The rendered plot's width, used to clamp a stale `scrollX` after a resize
+  // (or a rotation) before it can select a window that no longer exists.
+  const contentW = points.length * barW + (points.length - 1) * gap + 2 * pad;
+  const maxScroll = scrolls ? Math.max(0, contentW - avail) : 0;
+  const offsetX = scrolls ? Math.min(Math.max(0, scrollX), maxScroll) : 0;
+  const windowLeft = offsetX;
+  const windowRight = offsetX + avail;
+
+  /**
+   * Scale to the bars IN VIEW, not to the whole history.
+   *
+   * One tall import a year ago used to pin every chart to its height even
+   * after it had been scrolled off screen: the bars being looked at were a few
+   * pixels tall and impossible to compare. A bar counts while it is wholly or
+   * PARTLY in the window, so a tall bar raises the scale as it slides in rather
+   * than overflowing the panel until it is fully inside.
+   *
+   * `niceMax` keeps the gridlines on round numbers; because the max only moves
+   * when `niceMax` does, scrolling within one scale leaves every bar steady.
+   * The value labels on the axis are the cue that the scale has changed.
+   *
+   * A chart that fits needs no window: its scale is the whole set, exactly as
+   * before.
+   */
+  const peak = scrolls
+    ? points.reduce((highest, p, i) => {
+        const left = pad + i * pitch;
+        const right = left + barW;
+        const visible = right >= windowLeft - 0.5 && left <= windowRight + 0.5;
+        return visible ? Math.max(highest, p.value) : highest;
+      }, 0)
+    : Math.max(...points.map((p) => p.value), 0);
+  const max = niceMax(peak);
 
   /**
    * Is a label of `w` on bar `i` WHOLLY inside the scroll window?
@@ -565,7 +599,7 @@ function Chart({
   const fullyVisible = (i: number, w: number) => {
     if (!scrolls) return true;
     const left = pad + i * pitch + barW / 2 - w / 2;
-    return left >= scrollX - 0.5 && left + w <= scrollX + avail + 0.5;
+    return left >= windowLeft - 0.5 && left + w <= windowRight + 0.5;
   };
 
   const axis = buildAxis(points, bucketing, pitch, fullyVisible);
@@ -625,7 +659,22 @@ function Chart({
         // of forty rounds to less than a pixel, and a bar that is not there
         // reads as "none", which is a different fact.
         const raw = max === 0 ? 0 : (p.value / max) * PLOT_H;
-        const h = p.value > 0 ? Math.max(3, Math.round(raw)) : inProgress ? 6 : 0;
+        // A positive bar has no meaningful height while the visible scale is
+        // zero: it is off screen (a bar in view would make max positive), and
+        // a 3px sliver there can flash into view for a frame as a drag brings
+        // it in. The clamp covers the other one-frame case: a fast drag puts a
+        // newly visible tall bar on screen before the throttled scroll state
+        // catches up.
+        const h =
+          max === 0
+            ? inProgress
+              ? 6
+              : 0
+            : p.value > 0
+              ? Math.max(3, Math.min(PLOT_H, Math.round(raw)))
+              : inProgress
+                ? 6
+                : 0;
         const labelText = axis.get(i) ?? '';
         const labelled = labelText !== '';
 
@@ -730,16 +779,27 @@ function Chart({
             makes it lie about where it sits: a max of 3 labelled the midline 2
             while drawing it at 1.5, and a max of 1 — an ordinary quiet day —
             labelled it 0, putting two lines marked zero on the same chart. */}
-        <View style={styles.axis}>
-          {[max, max / 2, 0].map((v, i) => (
+        <View style={[styles.axis, max === 0 ? styles.axisAtBottom : null]}>
+          {max === 0 ? (
             <Text
-              key={i}
+              testID="stats-axis-value"
               style={[type_.caption, styles.axisValue, { color: t.text.secondary }]}
               numberOfLines={1}
             >
-              {axisValue(v)}
+              0
             </Text>
-          ))}
+          ) : (
+            [max, max / 2, 0].map((v, i) => (
+              <Text
+                key={i}
+                testID="stats-axis-value"
+                style={[type_.caption, styles.axisValue, { color: t.text.secondary }]}
+                numberOfLines={1}
+              >
+                {axisValue(v)}
+              </Text>
+            ))
+          )}
         </View>
 
         <View style={styles.plotWrap} testID="stats-plot">
@@ -759,6 +819,7 @@ function Chart({
           {scrolls ? (
             <ScrollView
               ref={scroller}
+              testID="stats-scroll"
               horizontal
               showsHorizontalScrollIndicator
               // Nothing tappable in here, but say so rather than inherit the
@@ -1344,6 +1405,8 @@ const styles = StyleSheet.create({
     paddingRight: space.xs,
   },
   axisValue: { lineHeight: 12 },
+  /** An all-zero window has one zero at the baseline, not three stacked zeros. */
+  axisAtBottom: { justifyContent: 'flex-end' },
   plotWrap: { flex: 1, justifyContent: 'flex-end' },
   grid: { position: 'absolute', top: 0, left: 0, right: 0, bottom: 0 },
   gridLine: { position: 'absolute', left: 0, right: 0, height: StyleSheet.hairlineWidth },

@@ -20,6 +20,7 @@ import { join, resolve } from 'node:path';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { captureFailure, installFailureHook, watchPage } from './lib/failure.mjs';
 
 /** First sign-ins that took the app's Try again (lib/signin.mjs), printed with the results. */
 const tally = tryAgainTally();
@@ -75,12 +76,14 @@ async function attach(page, file, { rename } = {}) {
 }
 
 await mkdir(SHOTS, { recursive: true });
+installFailureHook('attachments-e2e');
 const browser = await chromium.launch();
 let page;
 
 try {
   const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   page = await ctx.newPage();
+  watchPage(page);
   // Removal asks for confirmation; Playwright dismisses dialogs by default, so
   // without this the delete silently does nothing and looks like a dead button.
   page.on('dialog', (d) => d.accept());
@@ -167,6 +170,7 @@ try {
     const tab = await popup.catch(() => null);
     check('tapping a file opens it in a new tab', tab !== null);
     if (tab) {
+      watchPage(tab, 'popup');
       // The tab is opened SYNCHRONOUSLY on the tap (or the popup blocker eats
       // it) and only navigated once the signed URL comes back from the
       // callable, so it is legitimately about:blank for a moment. Wait for the
@@ -203,7 +207,10 @@ try {
     // closing it early sends the APP to the signed URL and every later check
     // fails against a page that is no longer the app.
     const opened = [];
-    const countPopup = (p) => opened.push(p);
+    const countPopup = (p) => {
+      opened.push(p);
+      watchPage(p, `popup-opening-${opened.length}`);
+    };
     page.on('popup', countPopup);
 
     await page.getByRole('button', { name: 'Open diagram.png' }).click();
@@ -407,14 +414,7 @@ try {
   check('the attachments section renders at phone width', true);
 } catch (e) {
   console.error('\nAttachments E2E aborted:', e instanceof Error ? e.message : String(e));
-  if (page) {
-    try {
-      console.error(`\n--- page showed ---\n${await page.locator('body').innerText()}\n---`);
-      await page.screenshot({ path: join(SHOTS, 'attach-FAIL.png'), fullPage: true });
-    } catch {
-      /* the page is gone; the message above is all there is */
-    }
-  }
+  await captureFailure(e);
   process.exitCode = 1;
 } finally {
   await browser.close();

@@ -54,6 +54,7 @@ import { HELP_FILMS_ORIGIN } from '../packages/shared/lib/help.js';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { RULES_TITLE, agreeToRules } from './lib/rules.mjs';
+import { captureFailure, installFailureHook, watchPage } from './lib/failure.mjs';
 
 /** First sign-ins that took the app's Try again (lib/signin.mjs), printed with the results. */
 const tally = tryAgainTally();
@@ -134,12 +135,14 @@ await mkdir(SHOTS, { recursive: true });
 process.on('exit', () => writeFileSync(join(SHOTS, 'results.json'), JSON.stringify(results, null, 1)));
 initializeApp({ projectId: PROJECT });
 const db = getFirestore();
+installFailureHook('screens-e2e');
 const browser = await chromium.launch();
 
 // ---- Provision, then seed against the real uid -----------------------------
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
+  watchPage(page, 'provision-faisal');
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.getByText('Dev sign-in (emulator only)').waitFor({ timeout: 20000 });
   await page.getByRole('button', { name: 'faisal', exact: true }).click();
@@ -166,6 +169,7 @@ const browser = await chromium.launch();
 async function provision(who, email) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const page = await ctx.newPage();
+  watchPage(page, `provision-${who}`);
   await page.goto(BASE, { waitUntil: 'networkidle' });
   await page.getByText('Dev sign-in (emulator only)').waitFor({ timeout: 20000 });
   await page.getByRole('button', { name: who, exact: true }).click();
@@ -1753,6 +1757,7 @@ async function tour(page, tag, width) {
     ]) {
       const roleCtx = await browser.newContext({ viewport: { width, height: 900 } });
       const rp = await roleCtx.newPage();
+      watchPage(rp, `${tag}-${who}`);
       const roleErrors = [];
       rp.on('pageerror', (e) => roleErrors.push(String(e).slice(0, 90)));
       await rp.goto(BASE, { waitUntil: 'networkidle' });
@@ -1955,6 +1960,7 @@ try {
       });
     });
     const page = await ctx.newPage();
+    watchPage(page, tag);
     page.on('pageerror', (e) => check(`${tag} page error`, false, String(e).slice(0, 90)));
     await db.doc(`users/${uid}`).update({
       rulesVersion: FieldValue.delete(),
@@ -1967,6 +1973,9 @@ try {
     await tour(page, tag, width);
     await ctx.close();
   }
+} catch (e) {
+  await captureFailure(e);
+  throw e;
 } finally {
   await browser.close();
 }

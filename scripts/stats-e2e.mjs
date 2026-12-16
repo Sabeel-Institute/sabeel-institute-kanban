@@ -23,6 +23,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { captureFailure, installFailureHook, watchPage } from './lib/failure.mjs';
 
 /** First sign-ins that took the app's Try again (lib/signin.mjs), printed with the results. */
 const tally = tryAgainTally();
@@ -92,8 +93,16 @@ const months = new Map();
 const boardMonths = new Map(BOARDS.map((b) => [b.id, new Map()]));
 let seededCards = 0;
 
-// A year back, with weekends quiet and one deliberate import-sized spike, so the
+// A year back, with weekends quiet and deliberate import-sized spikes, so the
 // chart is exercised on the shape real data actually has rather than on noise.
+//
+// The spike at i=50 sits inside the 60-day daily window, with more than a dozen
+// ordinary days to its right: scrolling to the recent end must scale to those
+// days and leave the spike out of the scale until it slides partly into view.
+const SPIKES = new Map([
+  [50, 80],
+  [120, 45],
+]);
 for (let i = 364; i >= 0; i--) {
   const day = addDays(today, -i);
   const dow = new Date(`${day}T00:00:00Z`).getUTCDay();
@@ -101,9 +110,10 @@ for (let i = 364; i >= 0; i--) {
   // Deterministic pseudo-random, so a failure is reproducible.
   const r = (Math.sin(i * 12.9898) * 43758.5453) % 1;
   const busy = Math.abs(r);
-  if (weekend && busy < 0.7) continue;
+  const spike = SPIKES.get(i);
+  if (weekend && busy < 0.7 && !spike) continue;
 
-  const created = i === 120 ? 45 : Math.round(busy * (weekend ? 2 : 9));
+  const created = spike ?? Math.round(busy * (weekend ? 2 : 9));
   if (created === 0 && busy < 0.4) continue;
 
   const key = day.slice(0, 7);
@@ -195,6 +205,7 @@ console.log(`  seeded ${months.size} month documents, ${seededCards} cards creat
 
 // ---- Drive -----------------------------------------------------------------
 await mkdir(SHOTS, { recursive: true });
+installFailureHook('stats-e2e');
 const browser = await chromium.launch();
 let page;
 
@@ -209,6 +220,79 @@ const labelBoxes = async (p) => {
   }
   return out;
 };
+
+/** The chart's current scale, bars and horizontal scroll, read from the DOM. */
+async function chartState(p) {
+  return p.evaluate(() => {
+    const plotEl = document.querySelector('[data-testid="stats-plot"]');
+    const plot = plotEl.getBoundingClientRect();
+    const scroller = [plotEl, ...plotEl.querySelectorAll('*')].find((el) => {
+      const style = getComputedStyle(el);
+      return (
+        el.scrollWidth > el.clientWidth + 1 &&
+        /(auto|scroll)/.test(`${style.overflowX} ${style.overflow}`)
+      );
+    });
+    const bars = [...document.querySelectorAll('[data-testid="stats-bar"]')].map((el) => {
+      const column = el.closest('[role="button"]');
+      const label = column?.getAttribute('aria-label') ?? '';
+      const value = Number(label.match(/^(\d+)/)?.[1] ?? -1);
+      const r = el.getBoundingClientRect();
+      return { value, left: r.left, right: r.right, width: r.width, height: r.height };
+    });
+    const axis = [...document.querySelectorAll('[data-testid="stats-axis-value"]')].map((el) =>
+      (el.textContent ?? '').trim(),
+    );
+    return {
+      plot: { left: plot.left, right: plot.right, width: plot.width },
+      scroll: scroller
+        ? {
+            left: scroller.scrollLeft,
+            max: Math.max(0, scroller.scrollWidth - scroller.clientWidth),
+          }
+        : null,
+      bars,
+      axis,
+    };
+  });
+}
+
+/** Move the chart's horizontal scroller, like dragging its thumb. */
+async function scrollChart(p, target) {
+  return p.evaluate((where) => {
+    const plotEl = document.querySelector('[data-testid="stats-plot"]');
+    const scroller = [plotEl, ...plotEl.querySelectorAll('*')].find((el) => {
+      const style = getComputedStyle(el);
+      return (
+        el.scrollWidth > el.clientWidth + 1 &&
+        /(auto|scroll)/.test(`${style.overflowX} ${style.overflow}`)
+      );
+    });
+    if (!scroller) return false;
+    if (where.mode === 'end') {
+      scroller.scrollLeft = scroller.scrollWidth;
+    } else if (where.mode === 'start') {
+      scroller.scrollLeft = 0;
+    } else if (where.mode === 'spike') {
+      const spike = [...document.querySelectorAll('[data-testid="stats-bar"]')].find((el) => {
+        const label = el.closest('[role="button"]')?.getAttribute('aria-label') ?? '';
+        return Number(label.match(/^(\d+) cards created,/)?.[1]) === where.value;
+      });
+      if (!spike) return false;
+      const scRect = scroller.getBoundingClientRect();
+      const r = spike.getBoundingClientRect();
+      const leftInContent = r.left - scRect.left + scroller.scrollLeft;
+      const rightInContent = leftInContent + r.width;
+      const max = Math.max(0, scroller.scrollWidth - scroller.clientWidth);
+      scroller.scrollLeft = Math.max(
+        0,
+        Math.min(max, rightInContent - r.width * where.visibleFraction),
+      );
+    }
+    scroller.dispatchEvent(new Event('scroll', { bubbles: true }));
+    return true;
+  }, target);
+}
 
 /**
  * The widths to prove this at.
@@ -226,6 +310,7 @@ const CAPTURE = new Set([320, 768, 1600]);
 try {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
   page = await ctx.newPage();
+  watchPage(page);
   page.on('pageerror', (e) => console.error('   page error:', String(e)));
   await page.goto(BASE, { waitUntil: 'networkidle' });
 
@@ -388,6 +473,214 @@ try {
         });
       }
     }
+  }
+
+  // ---- The scale follows the scroll window (issue #199) -------------------
+  {
+    await page.setViewportSize({ width: 1280, height: 950 });
+    await page.getByRole('radio', { name: 'Monthly', exact: true }).click();
+    await page.waitForTimeout(700);
+
+    const monthly = await chartState(page);
+    const monthlyPeak = Math.max(...monthly.bars.map((b) => b.value));
+    const monthlyMax = Number(monthly.axis[0]);
+    check(
+      'a chart that fits still has one scale for every bar',
+      monthly.scroll === null &&
+        monthly.bars.length === 12 &&
+        monthly.bars.every(
+          (b) => b.left >= monthly.plot.left - 0.5 && b.right <= monthly.plot.right + 0.5,
+        ),
+      JSON.stringify({ scroll: monthly.scroll, bars: monthly.bars.length }),
+    );
+    check(
+      'and its top is the ceiling of the whole set',
+      monthlyMax >= monthlyPeak && monthlyMax < monthlyPeak * 2.01,
+      `top ${monthlyMax}, peak ${monthlyPeak}`,
+    );
+    check(
+      'with its axis and every bar drawn on that one scale',
+      monthly.axis.length === 3 &&
+        monthly.axis[2] === '0' &&
+        Number(monthly.axis[1]) === monthlyMax / 2 &&
+        monthly.bars
+          .filter((b) => b.value > 0)
+          .every(
+            (b) =>
+              Math.abs(
+                b.height - Math.max(3, Math.round((b.value / monthlyMax) * 168)),
+              ) <= 1.5,
+          ),
+      `top ${monthlyMax}, axis ${monthly.axis.join('/')}`,
+    );
+
+    await page.getByRole('radio', { name: 'Daily', exact: true }).click();
+    await page.waitForTimeout(700);
+    const opened = await chartState(page);
+    check(
+      'opening the daily view lands at the recent end',
+      opened.scroll !== null &&
+        Math.abs(opened.scroll.left - opened.scroll.max) <= 1 &&
+        Number(opened.axis[0]) < 80,
+      JSON.stringify({ scroll: opened.scroll, top: opened.axis[0] }),
+    );
+    await scrollChart(page, { mode: 'end' });
+    await page.waitForTimeout(500);
+
+    const recent = await chartState(page);
+    const visible = recent.bars.filter(
+      (b) => b.right > recent.plot.left + 0.5 && b.left < recent.plot.right - 0.5,
+    );
+    const offscreen = recent.bars.filter(
+      (b) => b.right <= recent.plot.left + 0.5 || b.left >= recent.plot.right - 0.5,
+    );
+    const visiblePeak = Math.max(...visible.map((b) => b.value), 0);
+    const offPeak = Math.max(...offscreen.map((b) => b.value), 0);
+    const recentMax = Number(recent.axis[0]);
+    const tallestVisible = Math.max(...visible.map((b) => b.height), 0);
+
+    check(
+      'the daily chart scrolls and starts with the spike off screen',
+      recent.scroll !== null &&
+        recent.scroll.left > 0 &&
+        recent.bars.length === 60 &&
+        offPeak >= 80,
+      JSON.stringify({ scroll: recent.scroll, bars: recent.bars.length, offPeak }),
+    );
+    check(
+      'the scale fits the bars in view, not an off-screen spike',
+      recentMax >= visiblePeak && recentMax < offPeak,
+      `top ${recentMax}, visible peak ${visiblePeak}, off-screen peak ${offPeak}`,
+    );
+    check(
+      'so the tallest visible bar uses the plot height',
+      tallestVisible >= 80,
+      `tallest ${tallestVisible.toFixed(1)}px of 168`,
+    );
+    check(
+      'the value axis names the current scale',
+      recent.axis.length === 3 &&
+        recent.axis[2] === '0' &&
+        Number(recent.axis[1]) === recentMax / 2,
+      recent.axis.join(', '),
+    );
+    check(
+      'every bar is drawn against that same scale',
+      recent.bars
+        .filter((b) => b.value > 0)
+        .every(
+          (b) =>
+            Math.abs(
+              b.height -
+                Math.min(168, Math.max(3, Math.round((b.value / recentMax) * 168))),
+            ) <= 1.5,
+        ),
+      `top ${recentMax}`,
+    );
+
+    // Partly in view: only a quarter of the spike's bar peeks in at the left.
+    await scrollChart(page, { mode: 'spike', value: 80, visibleFraction: 0.25 });
+    await page.waitForTimeout(500);
+    const partial = await chartState(page);
+    const spikeBar = partial.bars.find((b) => b.value === 80);
+    const partlyIn =
+      spikeBar &&
+      spikeBar.right > partial.plot.left &&
+      spikeBar.left < partial.plot.right &&
+      spikeBar.left < partial.plot.left &&
+      spikeBar.right - partial.plot.left < spikeBar.width * 0.75;
+    check(
+      'a partly visible tall bar raises the scale before it fills the window',
+      partlyIn && Number(partial.axis[0]) >= 80,
+      JSON.stringify({
+        partlyIn,
+        top: partial.axis[0],
+        spike: spikeBar,
+        plotLeft: partial.plot.left,
+      }),
+    );
+
+    await scrollChart(page, { mode: 'end' });
+    await page.waitForTimeout(500);
+    const back = await chartState(page);
+    check(
+      'and the scale drops back once the spike is off screen again',
+      Number(back.axis[0]) >= visiblePeak && Number(back.axis[0]) < offPeak,
+      `top ${back.axis[0]}, visible peak ${visiblePeak}, off-screen peak ${offPeak}`,
+    );
+
+    // A phone resizes the chart (rotation in a browser, a rotation on a device):
+    // the stale scroll offset must be clamped and the scale still fit what is in
+    // view.
+    await page.setViewportSize({ width: 390, height: 950 });
+    await page.waitForTimeout(700);
+    const phone = await chartState(page);
+    check(
+      'a phone resize keeps the chart at the recent end',
+      phone.scroll !== null && Math.abs(phone.scroll.left - phone.scroll.max) <= 1,
+      JSON.stringify(phone.scroll),
+    );
+    const phoneVisible = phone.bars.filter(
+      (b) => b.right > phone.plot.left + 0.5 && b.left < phone.plot.right - 0.5,
+    );
+    const phoneVisiblePeak = Math.max(...phoneVisible.map((b) => b.value), 0);
+    const phoneOffPeak = Math.max(
+      ...phone.bars
+        .filter(
+          (b) => b.right <= phone.plot.left + 0.5 || b.left >= phone.plot.right - 0.5,
+        )
+        .map((b) => b.value),
+      0,
+    );
+    check(
+      'the scale still fits the view after a phone resize',
+      phone.scroll !== null &&
+        Number(phone.axis[0]) >= phoneVisiblePeak &&
+        Number(phone.axis[0]) < phoneOffPeak,
+      `top ${phone.axis[0]}, visible peak ${phoneVisiblePeak}, off-screen peak ${phoneOffPeak}`,
+    );
+    await page.setViewportSize({ width: 1280, height: 950 });
+    await page.waitForTimeout(500);
+
+    // An all-zero stretch in view: File removed is sparse in the fixture and
+    // none of the recent dozen days has one, while older days in the same
+    // 60-day period do. The chart renders because the PERIOD has activity, but
+    // the visible window's peak is zero.
+    await page.getByRole('button', { name: 'Files removed filter, off' }).click();
+    await page.waitForTimeout(600);
+    await scrollChart(page, { mode: 'end' });
+    await page.waitForTimeout(500);
+    const quiet = await chartState(page);
+    const quietVisible = quiet.bars.filter(
+      (b) => b.right > quiet.plot.left + 0.5 && b.left < quiet.plot.right - 0.5,
+    );
+    const quietOff = quiet.bars.filter(
+      (b) => b.right <= quiet.plot.left + 0.5 || b.left >= quiet.plot.right - 0.5,
+    );
+    check(
+      'an all-zero window shows one zero on the value axis, not three',
+      quiet.axis.length === 1 &&
+        quiet.axis[0] === '0' &&
+        quietOff.some((b) => b.value > 0),
+      JSON.stringify({
+        axis: quiet.axis,
+        offscreenPeak: Math.max(...quietOff.map((b) => b.value), 0),
+      }),
+    );
+    check(
+      'and its visible bars sit on the baseline',
+      quietVisible.length > 0 &&
+        quietVisible.every((b) => b.value === 0 && b.height <= 6),
+      JSON.stringify(quietVisible.map((b) => b.height).slice(0, 12)),
+    );
+    const quietPositive = quiet.bars.filter((b) => b.value > 0);
+    check(
+      'off-screen positive bars are not drawn as slivers against a zero scale',
+      quietPositive.length > 0 && quietPositive.every((b) => b.height === 0),
+      JSON.stringify(quietPositive.map((b) => b.height).slice(0, 12)),
+    );
+    await page.getByRole('button', { name: 'Cards created filter, off' }).click();
+    await page.waitForTimeout(500);
   }
 
   // Interaction: tap a bar, get its figure.
@@ -584,6 +877,9 @@ try {
   }
 
   await ctx.close();
+} catch (e) {
+  await captureFailure(e);
+  throw e;
 } finally {
   await browser.close();
 }
