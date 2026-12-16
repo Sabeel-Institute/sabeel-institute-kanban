@@ -238,11 +238,27 @@ async function chartState(p) {
       const label = column?.getAttribute('aria-label') ?? '';
       const value = Number(label.match(/^(\d+)/)?.[1] ?? -1);
       const r = el.getBoundingClientRect();
-      return { value, left: r.left, right: r.right, width: r.width, height: r.height };
+      return {
+        value,
+        left: r.left,
+        right: r.right,
+        top: r.top,
+        bottom: r.bottom,
+        width: r.width,
+        height: r.height,
+      };
     });
     const axis = [...document.querySelectorAll('[data-testid="stats-axis-value"]')].map((el) =>
       (el.textContent ?? '').trim(),
     );
+    const axisBoxes = [...document.querySelectorAll('[data-testid="stats-axis-value"]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    });
+    const gridlines = [...document.querySelectorAll('[data-testid="stats-gridline"]')].map((el) => {
+      const r = el.getBoundingClientRect();
+      return { top: r.top, bottom: r.bottom };
+    });
     return {
       plot: { left: plot.left, right: plot.right, width: plot.width },
       scroll: scroller
@@ -253,6 +269,8 @@ async function chartState(p) {
         : null,
       bars,
       axis,
+      axisBoxes,
+      gridlines,
     };
   });
 }
@@ -578,6 +596,25 @@ try {
       `top ${recentMax}`,
     );
 
+    const gridTops = recent.gridlines.map((g) => g.top).sort((a, b) => a - b);
+    const barBottom = recent.bars[0]?.bottom ?? 0;
+    check(
+      'the gridlines and value axis align with the bars',
+      recent.gridlines.length === 3 &&
+        recent.axisBoxes.length === 3 &&
+        recent.bars.every((b) => Math.abs(b.bottom - barBottom) <= 1) &&
+        Math.abs(gridTops[2] - barBottom) <= 1 &&
+        Math.abs(barBottom - gridTops[0] - 168) <= 1 &&
+        Math.abs(recent.axisBoxes[0].top - gridTops[0]) <= 2 &&
+        Math.abs(recent.axisBoxes[2].bottom - gridTops[2]) <= 2,
+      JSON.stringify({
+        barBottom,
+        gridTops,
+        axisTops: recent.axisBoxes.map((b) => b.top),
+        axisBottoms: recent.axisBoxes.map((b) => b.bottom),
+      }),
+    );
+
     // Partly in view: only a quarter of the spike's bar peeks in at the left.
     await scrollChart(page, { mode: 'spike', value: 80, visibleFraction: 0.25 });
     await page.waitForTimeout(500);
@@ -661,9 +698,11 @@ try {
       'an all-zero window shows one zero on the value axis, not three',
       quiet.axis.length === 1 &&
         quiet.axis[0] === '0' &&
+        quiet.gridlines.length === 1 &&
         quietOff.some((b) => b.value > 0),
       JSON.stringify({
         axis: quiet.axis,
+        gridlines: quiet.gridlines.length,
         offscreenPeak: Math.max(...quietOff.map((b) => b.value), 0),
       }),
     );
@@ -731,6 +770,45 @@ try {
     check(
       'so nothing is reported as unattributed',
       !(await page.getByText('Boards not listed').isVisible().catch(() => false)),
+    );
+
+    // Going into a board from the breakdown and coming Back must keep the
+    // selected bar in view, not only restore its readout and panel while the
+    // chart sits at the recent end.
+    const readoutBefore = (await page.getByText(/^\d+ cards created · /).first().textContent()) ?? '';
+    const selectedMatch = readoutBefore.match(/^(\d+) cards created · (.+)$/);
+    const selectedLabel = selectedMatch
+      ? `${selectedMatch[1]} cards created, ${selectedMatch[2]}`
+      : '';
+    await boardRow.first().click();
+    await page.getByText('To Do').first().waitFor({ timeout: 20000 });
+    await page.getByRole('button', { name: 'Back' }).first().click();
+    await page.getByText(/^\d+ cards created · /).first().waitFor({ timeout: 20000 });
+    const readoutAfter = (await page.getByText(/^\d+ cards created · /).first().textContent()) ?? '';
+    const restoredBar = await page.evaluate((label) => {
+      const plot = document.querySelector('[data-testid="stats-plot"]').getBoundingClientRect();
+      const bar = [...document.querySelectorAll('[data-testid="stats-bar"]')].find((el) => {
+        const own = el.closest('[role="button"]')?.getAttribute('aria-label') ?? '';
+        return own.startsWith(label);
+      });
+      if (!bar) return null;
+      const r = bar.getBoundingClientRect();
+      return {
+        left: r.left,
+        right: r.right,
+        height: r.height,
+        plotLeft: plot.left,
+        plotRight: plot.right,
+      };
+    }, selectedLabel);
+    check(
+      'coming back to Stats keeps the selected bar in view',
+      readoutAfter === readoutBefore &&
+        restoredBar !== null &&
+        restoredBar.right > restoredBar.plotLeft + 0.5 &&
+        restoredBar.left < restoredBar.plotRight - 0.5 &&
+        restoredBar.height > 0,
+      JSON.stringify({ readoutBefore, readoutAfter, restoredBar }),
     );
 
     /**
