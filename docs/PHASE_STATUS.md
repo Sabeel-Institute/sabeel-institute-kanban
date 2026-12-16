@@ -455,6 +455,14 @@ the team.
 
 ## Deploy log
 
+### 2026-12-15 — A readable Stats scale, and dependency maintenance — v0.31.0
+
+- **Stats charts scale to the bars you're looking at.** When one bar is much taller than the rest — an old import spike — the other bars stay readable: the vertical scale fits the bars in view and follows you as you scroll sideways, with the numbers on the left always showing the current scale. A quiet stretch with no activity shows a single zero at the bottom. A chart that fits on screen keeps one scale for every bar, as before.
+- Routine dependency and security updates: Firebase Admin 14.6 (with its patched websocket-driver and fast-xml-parser), Firebase JS SDK 13.5, Sentry, Lexical 0.54, Expo 57 patch updates and the matching Podfile.lock, Playwright, TypeScript-ESLint, globals 17 and fast-xml-parser 5.12.1.
+- Engineering: a browser test that fails or times out now keeps a full-page screenshot and the page's visible text in the CI artifact.
+
+Deploy the functions with the web: the backend's Firebase Admin and Sentry dependencies changed, though rules and indexes do not. The version floor stays at 0.27.1: older builds still work with the same data and server.
+
 ### 2026-12-08 — Attaching on an iPhone — v0.30.1
 
 - **On an iPhone, Choose a file and Photo library open again.** Picking either in "Where from?" closed the sheet and showed nothing, and the paperclip stayed grey until you left the card. Only Take a photo worked.
