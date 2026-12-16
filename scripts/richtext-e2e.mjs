@@ -26,6 +26,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { installFailureHook, watchPage } from './lib/failure.mjs';
 
 /** First sign-ins that took the app's Try again (lib/signin.mjs), printed with the results. */
 const tally = tryAgainTally();
@@ -42,6 +43,7 @@ function check(name, ok, detail = '') {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? ` — ${detail}` : ''}`);
 }
 
+installFailureHook('richtext-e2e');
 const browser = await chromium.launch();
 const grant = (email) =>
   new Promise((res, rej) => {
@@ -55,6 +57,7 @@ const grant = (email) =>
 async function provision(who, email) {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
+  watchPage(p, `provision-${who}`);
   await p.goto(BASE, { waitUntil: 'networkidle' });
   await p.getByText('Dev sign-in (emulator only)').waitFor({ timeout: 20000 });
   await p.getByRole('button', { name: who, exact: true }).click();
@@ -97,6 +100,7 @@ await db.doc('cards/rt_c').set({
 
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
 const page = await ctx.newPage();
+watchPage(page, 'app');
 const errors = [];
 page.on('pageerror', (e) => errors.push(String(e).slice(0, 120)));
 

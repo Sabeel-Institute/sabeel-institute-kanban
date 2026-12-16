@@ -30,6 +30,7 @@ import { NOTIFY_EVENTS, notificationText } from '@sabeel/shared';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { installFailureHook, watchPage } from './lib/failure.mjs';
 
 const tally = tryAgainTally();
 const BASE = process.env.E2E_BASE ?? `http://127.0.0.1:${PORTS.web}/`;
@@ -65,10 +66,12 @@ const grant = (email) =>
 // daemon on the machine's session bus, Chromium hands banners to it and drops
 // them from `getNotifications()` when the daemon closes them, so the banner
 // this suite reads back can be gone before it looks.
+installFailureHook('push-e2e');
 const browser = await chromium.launch({ channel: 'chromium', args: ['--disable-features=NativeNotifications,SystemNotifications'] });
 const context = await browser.newContext({ viewport: { width: 1280, height: 900 } });
 await context.grantPermissions(['notifications'], { origin: ORIGIN });
 const page = await context.newPage();
+watchPage(page, 'app');
 
 // ---- an admin, signed in --------------------------------------------------
 await page.goto(BASE, { waitUntil: 'networkidle' });
@@ -224,6 +227,7 @@ for (const c of cases) {
   // eslint-disable-next-line no-undef -- the worker's own function, run in the worker
   const url = await (await worker()).evaluate((data) => subjectUrl(data), c.payload.data);
   const fresh = await context.newPage();
+  watchPage(fresh, `fresh-${c.event}`);
   await fresh.goto(new URL(url, BASE).href, { waitUntil: 'domcontentloaded' });
   check(`${c.event}: the address the worker opens lands on the subject (${url})`, await c.landed(fresh));
   check(`${c.event}: and its routing data leaves the address bar`,

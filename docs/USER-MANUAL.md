@@ -1249,10 +1249,12 @@ who signed in. Opening the app changes nothing; creating a card, commenting or
 attaching a file does.
 
 The chart scrolls sideways when there are more bars than fit; **tap a bar** for
-its exact figure and date. The **last bar is outlined rather than filled** because
-today isn't finished yet — a half-day next to whole ones would read as a decline
-that hasn't happened. Below it, **Files stored** gives the total size held across
-all attachments.
+its exact figure and date. The vertical scale fits the bars in view, so it
+changes as a much taller bar scrolls into or out of the window — the numbers on
+the left always show the current scale. The **last bar is outlined rather than
+filled** because today isn't finished yet — a half-day next to whole ones would
+read as a decline that hasn't happened. Below it, **Files stored** gives the
+total size held across all attachments.
 
 ### Tap a bar to see what is behind it
 

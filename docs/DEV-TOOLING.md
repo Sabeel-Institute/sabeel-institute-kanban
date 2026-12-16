@@ -338,8 +338,11 @@ CI runs `test:screens`, `test:e2e` and `test:e2e:focused`, one runner each
 minute each, less than a runner's setup. `scripts/e2e-all.sh` runs CI's list
 here, one at a time (`scripts/e2e-all.sh richtext web` for some, by short
 name). Only `test:e2e` builds the web export, which it checks at the end. They write
-screenshots to `shots/`, and on failure dump what each page actually displayed —
-much faster than guessing.
+screenshots to `shots/`. When a suite dies on an uncaught error or timeout,
+`scripts/lib/failure.mjs` saves each open page's full-page screenshot and
+visible text to `shots/<suite>-FAIL[-<label>].{png,txt}` before exiting, so
+CI's `browser-*` artifact keeps what the page was showing — much faster than
+guessing.
 
 ### Dead code: knip
 

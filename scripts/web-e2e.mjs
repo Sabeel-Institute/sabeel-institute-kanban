@@ -36,6 +36,7 @@ import { extname, join, resolve } from 'node:path';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { RULES_TITLE, agreeToRules } from './lib/rules.mjs';
+import { captureFailure, installFailureHook, watchPage } from './lib/failure.mjs';
 
 /** First sign-ins that took the app's Try again (lib/signin.mjs), printed with the results. */
 const tally = tryAgainTally();
@@ -199,12 +200,15 @@ async function decliningConfirm(page, fn) {
   }
 }
 
+let appPageCount = 0;
 async function newApp(browser, scheme = 'light', path = '') {
   const ctx = await browser.newContext({
     colorScheme: scheme,
     viewport: { width: 1100, height: 900 },
   });
   const page = await ctx.newPage();
+  appPageCount += 1;
+  watchPage(page, `app-${appPageCount}`);
 
   // Consequential access changes go through window.confirm. Playwright DISMISSES
   // dialogs by default, so without this every approval silently did nothing and
@@ -332,28 +336,15 @@ async function backToBoards(page) {
   await page.getByRole('button', { name: 'New board' }).waitFor({ timeout: 20000 });
 }
 
-/** On failure, show what the screen actually said — guessing wastes runs. */
-const pages = new Map();
-async function dumpAll() {
-  for (const [label, page] of pages) {
-    try {
-      const text = await page.locator('body').innerText();
-      console.error(`\n--- ${label} showed ---\n${text}\n---`);
-      await page.screenshot({ path: join(SHOTS, `p1-FAIL-${label}.png`), fullPage: true });
-    } catch (e) {
-      console.error(`could not dump ${label}:`, String(e));
-    }
-  }
-}
-
 await new Promise((r) => server.listen(PROD_PORT, r));
 await mkdir(SHOTS, { recursive: true });
 
+installFailureHook('web-e2e');
 const browser = await chromium.launch();
 try {
   // ---- Sign-in screen -----------------------------------------------------
   const { ctx: adminCtx, page: admin } = await newApp(browser);
-  pages.set('admin', admin);
+  watchPage(admin, 'admin');
   await admin.getByText('Sign in with Google').waitFor({ timeout: 20000 });
   check('sign-in screen renders', true);
   check(
@@ -419,7 +410,7 @@ try {
 
   // ---- A second person signs in and waits ---------------------------------
   const { ctx: saraCtx, page: sara } = await newApp(browser);
-  pages.set('sara', sara);
+  watchPage(sara, 'sara');
   await sara.getByRole('button', { name: 'sara', exact: true }).click();
   tally.note('sara', await settle(sara, sara.getByText('Waiting for approval')));
   check('second account also lands pending', true);
@@ -2647,7 +2638,6 @@ try {
   // Sara's session is finished with — close it so this last context is not
   // competing with three live Firestore sessions for the dev server.
   await saraCtx.close();
-  pages.delete('sara');
 
   // ---- A late profile is "still setting up", never Wrong account ----------
   // A genuine account whose profile the server has not written — a cold
@@ -2657,7 +2647,7 @@ try {
   // exists, which is exactly that state: signed in, genuine, no profile.
   {
     const { ctx, page } = await newApp(browser);
-    pages.set('late', page);
+    watchPage(page, 'late');
     await page.getByRole('button', { name: 'omar', exact: true }).click();
     tally.note('omar', await settle(page, page.getByText('Waiting for approval')));
     await page.getByRole('button', { name: 'Sign out' }).click();
@@ -2710,7 +2700,6 @@ try {
       .then(() => true, () => false);
     check('an account the server deleted while it waited is told Wrong account', refused);
     await ctx.close();
-    pages.delete('late');
   }
 
   const { ctx: badCtx, page: bad } = await newApp(browser);
@@ -2778,7 +2767,7 @@ try {
   if (!target.card) throw new Error('Sara is on no board with a live card to link to');
   {
     const { ctx, page } = await newApp(browser, 'light', `c/${target.card.id}`);
-    pages.set('linked', page);
+    watchPage(page, 'linked');
     await page.getByRole('button', { name: 'sara', exact: true }).click();
     await page.getByText(RULES_TITLE, { exact: true }).waitFor({ timeout: 40000 });
     await page.getByRole('button', { name: 'I agree', exact: true }).waitFor({ timeout: 10000 });
@@ -2971,7 +2960,6 @@ try {
       !(await page.getByText(RULES_TITLE, { exact: true }).isVisible().catch(() => false)),
     );
     await ctx.close();
-    pages.delete('linked');
   }
 
   // ---- The email door: one address, a member (Faisal, 2026-10-15) ----------
@@ -3542,6 +3530,7 @@ try {
   // never reach a release APK or Hosting.
   const prodCtx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
   const prod = await prodCtx.newPage();
+  watchPage(prod, 'prod');
   const prodErrors = [];
   prod.on('pageerror', (e) => prodErrors.push(String(e)));
   await prod.goto(`http://127.0.0.1:${PROD_PORT}/`, { waitUntil: 'networkidle' });
@@ -3607,7 +3596,7 @@ try {
   await badCtx.close();
 } catch (e) {
   console.error('\nE2E aborted:', e instanceof Error ? e.message : String(e));
-  await dumpAll();
+  await captureFailure(e);
   process.exitCode = 1;
 } finally {
   await browser.close();

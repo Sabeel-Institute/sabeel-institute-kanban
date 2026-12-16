@@ -39,6 +39,7 @@ import { getFirestore } from 'firebase-admin/firestore';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { installFailureHook, watchPage } from './lib/failure.mjs';
 
 /** First sign-ins that took the app's Try again (lib/signin.mjs), printed with the results. */
 const tally = tryAgainTally();
@@ -62,6 +63,7 @@ function check(name, ok, detail = '') {
   console.log(`  ${ok ? 'ok  ' : 'FAIL'} ${name}${!ok && detail ? ` — ${detail}` : ''}`);
 }
 
+installFailureHook('typing-perf-e2e');
 const browser = await chromium.launch();
 const grant = (email) =>
   new Promise((res, rej) => {
@@ -75,6 +77,7 @@ const grant = (email) =>
 {
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 900 } });
   const p = await ctx.newPage();
+  watchPage(p, 'provision');
   await p.goto(BASE, { waitUntil: 'networkidle' });
   await p.getByText('Dev sign-in (emulator only)').waitFor({ timeout: 20000 });
   await p.getByRole('button', { name: 'faisal', exact: true }).click();
@@ -159,6 +162,7 @@ await card('perf_card_light', 'perf_light', 'lc0', 'Quiet card', 'V1');
 
 const ctx = await browser.newContext({ viewport: { width: 1100, height: 900 } });
 const page = await ctx.newPage();
+watchPage(page, 'app');
 await page.goto(BASE, { waitUntil: 'networkidle' });
 await page.getByRole('button', { name: 'faisal', exact: true }).click();
 await page.getByRole('button', { name: 'More' }).waitFor({ timeout: 30000 });

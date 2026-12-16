@@ -26,6 +26,7 @@ import { FieldValue, getFirestore } from 'firebase-admin/firestore';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
+import { captureFailure, installFailureHook, watchPage } from './lib/failure.mjs';
 
 const tally = tryAgainTally();
 const BASE = process.env.E2E_BASE ?? `http://127.0.0.1:${PORTS.web}/`;
@@ -110,11 +111,13 @@ async function typeInto(page, scope, text) {
   await page.waitForTimeout(300);
 }
 
+installFailureHook('notes-e2e');
 const browser = await chromium.launch();
 try {
   // ---- Faisal, an admin, on a computer --------------------------------------
   const ctx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
   const page = await ctx.newPage();
+  watchPage(page, 'faisal');
   page.on('pageerror', (e) => check('no page error', false, String(e).slice(0, 120)));
   page.on('dialog', (d) => void d.accept());
   await signIn(page, 'faisal');
@@ -178,6 +181,7 @@ try {
   // ---- Sara, a member, edits while Faisal saves over her ---------------------
   const sCtx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
   const sara = await sCtx.newPage();
+  watchPage(sara, 'sara');
   sara.on('pageerror', (e) => check('no page error (sara)', false, String(e).slice(0, 120)));
   sara.on('dialog', (d) => void d.accept());
   await signIn(sara, 'sara');
@@ -332,6 +336,7 @@ try {
   // ---- On a phone ------------------------------------------------------------
   const pCtx = await browser.newContext({ viewport: { width: 390, height: 844 } });
   const phone = await pCtx.newPage();
+  watchPage(phone, 'phone');
   phone.on('pageerror', (e) => check('no page error (phone)', false, String(e).slice(0, 120)));
   await signIn(phone, 'sara', phone.getByRole('button', { name: 'Boards', exact: true }).first());
   await openBoard(phone);
@@ -426,6 +431,9 @@ try {
   check('with the text saved', (await stored())?.text === 'Back again.');
   await pCtx.close();
   await ctx.close();
+} catch (e) {
+  await captureFailure(e);
+  throw e;
 } finally {
   await browser.close();
 }
