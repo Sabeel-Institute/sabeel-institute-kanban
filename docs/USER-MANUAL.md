@@ -1491,6 +1491,15 @@ stay.
 The changes you would notice, newest release first. Fixes for things that
 looked or behaved wrong are listed too, so you know a problem you met is gone.
 
+## 0.31.0 — December 2026
+
+- **Stats charts scale to the bars you're looking at.** When one bar is much
+  taller than the rest, the other bars stay readable: the vertical scale now
+  fits the visible bars and updates as you scroll sideways, with the numbers on
+  the left always matching the current scale. A quiet stretch shows a single
+  zero at the bottom.
+- Routine dependency and security updates across the app and backend.
+
 ## 0.30.1 — December 2026
 
 - **On an iPhone, Choose a file and Photo library open again.** Picking
