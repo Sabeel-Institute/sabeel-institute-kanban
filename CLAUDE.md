@@ -747,7 +747,7 @@ approach with a reasonable compromise exists, **propose it and ask** (Faisal,
   themselves are stated once, under Authority above.
 - Config-as-code: `firestore.rules` / `firestore.indexes.json` / `storage.rules`
   deploy from the repo, never console-edited.
-- Versions to match: Expo ~57, RN 0.86, React 19.2, firebase ^12,
+- Versions to match: Expo ~57, RN 0.86, React 19.2, firebase ^13,
   firebase-functions ^7, TypeScript ~6.0, Vitest ^4, ESLint ^9 flat config, Node 22.
 
 ## Dev & test loops

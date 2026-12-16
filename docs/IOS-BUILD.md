@@ -119,14 +119,16 @@ specifics are in `docs/DEV-TOOLING.md` § "The iPhone app on Linux"; the install
 timings, resource limits and detailed commands are in ci-tools' README
 § "An iPhone on Linux". The debug app loads its JavaScript from Metro, so a
 JavaScript change needs no rebuild: only a native change needs `iphone-linux
-build` (`npx sabeel-ci native-build ios`).
+build` (`npx sabeel-ci native-build ios <dir>`).
 
 ```sh
 npx sabeel-ci iphone-linux doctor        # x86sim, the phone, nothing heavy beside it
 npx sabeel-ci iphone-linux start         # boots the phone unless it runs
-npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact
-npx sabeel-ci iphone-linux build         # or build and install here (native changes only)
 scripts/dev.sh ios                       # doctor, then emulators + web + seed + Metro
+npx sabeel-ci iphone-linux app           # HEAD's debug app, from Native's artifact
+# or, for native changes only:
+npx sabeel-ci iphone-linux build         # or: npx sabeel-ci native-build ios <dir>
+x86sim --phone sabeel launch com.sabeelinstitute.kanban
 npx sabeel-ci iphone-linux tap faisal --then Overview
 npx sabeel-ci iphone-linux open 'sabeelkanban:///b/<board id>' --ready Overview
 ```
@@ -178,11 +180,13 @@ scripts/dev.sh stop         # stop what dev.sh started; never Metro or idb
 ```
 
 On Linux the same `scripts/dev.sh ios` takes the x86Sim path: it runs
-`iphone-linux doctor`, then the emulators, web server, seed and Metro, and the
-phone's app is installed with `npx sabeel-ci iphone-linux app` (or built with
-`iphone-linux build`). See `docs/DEV-TOOLING.md` and ci-tools' README for the
-commands and limits; the Mac-only loop below is `expo run:ios`, `xcrun simctl`
-and `idb`.
+`iphone-linux doctor`, then the emulators, web server, seed and Metro, and stops
+there (it does not start or launch the phone; `--build` is macOS-only). Install
+the app with `npx sabeel-ci iphone-linux app` (or build it with `iphone-linux
+build`), then launch it with `x86sim --phone sabeel launch
+com.sabeelinstitute.kanban`. See `docs/DEV-TOOLING.md` and ci-tools' README for
+the commands and limits; the Mac-only loop below is `expo run:ios`, `xcrun
+simctl` and `idb`.
 
 It stops everything, starts the emulators, the web server and Metro, seeds,
 boots the simulator and launches the app. **The web server is started even

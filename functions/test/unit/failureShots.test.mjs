@@ -41,17 +41,32 @@ const unwatchedPages = (text) => {
   for (const match of text.matchAll(/\b(\w+)\s*=\s*await\s+[^;\n]*\.newPage\(\)/g)) {
     const [, name] = match;
     const nearby = text.slice(match.index, match.index + 400);
-    if (!nearby.includes(`watchPage(${name}`)) missing.push(name);
+    const watched = new RegExp(`watchPage\\(\\s*${name}(?![\\w$])`).test(nearby);
+    if (!watched) missing.push(name);
   }
   return missing;
 };
 
 const uncapturedCatches = (text) => {
   const missing = [];
-  for (const match of text.matchAll(
-    /catch\s*\([^)]*\)\s*\{([^}]*)\}\s*finally\s*\{[^}]*await browser\.close/g,
-  )) {
-    if (!match[1].includes('captureFailure(')) missing.push(match.index);
+  const open = /catch\s*(?:\([^)]*\))?\s*\{/g;
+  let match;
+  while ((match = open.exec(text))) {
+    let depth = 1;
+    let i = match.index + match[0].length;
+    while (i < text.length && depth > 0) {
+      if (text[i] === '{') depth += 1;
+      else if (text[i] === '}') depth -= 1;
+      i += 1;
+    }
+    const body = text.slice(match.index + match[0].length, i - 1);
+    const after = text.slice(i, i + 240);
+    if (
+      /finally\s*\{[^}]*await browser\.close/.test(after) &&
+      !/await\s+captureFailure\(/.test(body)
+    ) {
+      missing.push(match.index);
+    }
   }
   return missing;
 };
@@ -239,8 +254,21 @@ describe('browser failure shots', () => {
       unwatchedPages("const p = await ctx.newPage();\nwatchPage(p, 'p');\n"),
     ).toEqual([]);
     expect(
+      unwatchedPages("const p = await ctx.newPage();\nwatchPage(page, 'x');\n"),
+    ).toEqual(['p']);
+    expect(
       uncapturedCatches(
         'try { work(); } catch (e) { throw e; } finally { await browser.close(); }',
+      ),
+    ).toHaveLength(1);
+    expect(
+      uncapturedCatches(
+        'try { work(); } catch { log(); } finally { await browser.close(); }',
+      ),
+    ).toHaveLength(1);
+    expect(
+      uncapturedCatches(
+        'try { work(); } catch (e) { if (e) { log(e); } throw e; } finally { await browser.close(); }',
       ),
     ).toHaveLength(1);
     expect(

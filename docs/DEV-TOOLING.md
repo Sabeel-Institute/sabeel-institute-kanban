@@ -331,10 +331,16 @@ server's log is `shots/e2e-web-server.log`):
 | `npm run test:e2e:richtext` | the rich-text editor |
 | `npm run test:e2e:typing-perf` | typing cost on a busy screen against an empty one |
 | `npm run test:e2e:push` | every kind of notification, delivered to the real service worker and tapped, opens its subject |
-| `npm run test:e2e:focused` | the five above, one after another on one dev server |
+| `npm run test:e2e:lanes` | lanes, the finished column and their history |
+| `npm run test:e2e:details` | board details, values and their history |
+| `npm run test:e2e:template` | template marks and cloning |
+| `npm run test:e2e:overview` | the overview, its orders, hiding and membership |
+| `npm run test:e2e:board-colours` | board colours on the Boards list |
+| `npm run test:e2e:notes` | board notes, history and conflicts |
+| `npm run test:e2e:focused` | the eleven above, one after another on one dev server |
 
 CI runs `test:screens`, `test:e2e` and `test:e2e:focused`, one runner each
-(`ci.browserSuites` in `ci-tools.json`): the five focused suites take about a
+(`ci.browserSuites` in `ci-tools.json`): the focused suites take about a
 minute each, less than a runner's setup. `scripts/e2e-all.sh` runs CI's list
 here, one at a time (`scripts/e2e-all.sh richtext web` for some, by short
 name). Only `test:e2e` builds the web export, which it checks at the end. They write
