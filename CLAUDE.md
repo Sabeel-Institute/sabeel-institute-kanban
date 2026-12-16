@@ -685,10 +685,14 @@ approach with a reasonable compromise exists, **propose it and ask** (Faisal,
   So both external-storage permissions stay removed (`tools:node="remove"` in the
   manifest), and only "Take a photo" asks for anything, the camera, at the tap.
 - One Expo codebase (`app/`) on **three** surfaces: Android (local Gradle builds,
-  committed `android/`), **iOS** (added 2026-08-01, Xcode builds on GitHub's
-  macOS runners, `app/ios/` gitignored; the project has no Mac of its own) and
-  web via react-native-web (`expo export --platform web` → Firebase Hosting).
-  **NO EAS** on any of them. Platform seams as `.web.ts(x)` siblings.
+  committed `android/`), **iOS** (added 2026-08-01; Xcode builds on GitHub's
+  macOS runners, `app/ios/` gitignored; the project has no Mac of its own, and
+  local simulator development runs on this Linux machine through x86Sim via
+  `scripts/dev.sh ios` / `npx sabeel-ci iphone-linux` — `docs/DEV-TOOLING.md`
+  "The iPhone app on Linux", while `build-ios` archive/signing and release
+  builds stay on macOS/GitHub CI) and web via react-native-web
+  (`expo export --platform web` → Firebase Hosting). **NO EAS** on any of them.
+  Platform seams as `.web.ts(x)` siblings.
 - **`app/android/` is committed and hand-edited; `app/ios/` is a build product.**
   So `npx expo prebuild` must ALWAYS be scoped: `--platform ios`. Prebuild
   defaults to **clean** — it deletes and regenerates the native folder, and
