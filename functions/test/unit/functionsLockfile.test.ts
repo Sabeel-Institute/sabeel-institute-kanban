@@ -22,6 +22,7 @@ import { resolve } from 'node:path';
  */
 const pkg = JSON.parse(readFileSync(resolve('package.json'), 'utf8'));
 const lock = JSON.parse(readFileSync(resolve('package-lock.json'), 'utf8'));
+const rootLock = JSON.parse(readFileSync(resolve('..', 'package-lock.json'), 'utf8'));
 
 describe('the functions lockfile', () => {
   it('resolves every runtime dependency', () => {
@@ -29,6 +30,30 @@ describe('the functions lockfile', () => {
       expect({ name, version: lock.packages[`node_modules/${name}`]?.version }).toEqual({
         name,
         version: expect.stringMatching(/^\d+\.\d+\.\d+/),
+      });
+    }
+  });
+
+  /**
+   * Cloud Build installs from THIS lock, while Dependabot and CI use the root
+   * lock. A transitive security bump in the root lock (fast-xml-parser 5.12.1)
+   * left this lock on the old transitive resolution because sync-functions-lock
+   * only pins direct dependencies; this holds the transitive parser family to
+   * the root lock so that drift cannot ship in a backend deploy again.
+   */
+  it('keeps the fast-xml-parser family in step with the root lock', () => {
+    for (const name of [
+      'fast-xml-parser',
+      'fast-xml-builder',
+      'is-unsafe',
+      'xml-naming',
+    ]) {
+      expect(
+        { name, version: lock.packages[`node_modules/${name}`]?.version },
+        `${name} must match the root lock used by CI and Dependabot`,
+      ).toEqual({
+        name,
+        version: rootLock.packages[`node_modules/${name}`]?.version,
       });
     }
   });
