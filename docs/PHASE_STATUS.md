@@ -455,6 +455,25 @@ the team.
 
 ## Deploy log
 
+### 2026-12-16 — Backend and web: signing out offline, one account per device
+
+- **Sign out works offline.** It waited for the server to confirm that this
+  device's notifications were switched off, which never happens without a
+  connection. It now waits at most 1.5 s.
+- A phone or browser is registered for notifications to one account, the last
+  to register it (`onPushTokenWritten`, which keeps `pushDevices/{token}`), so
+  a sign-out that could not reach the server does not leave the next person
+  with the previous one's notifications.
+- Patched libraries: `websocket-driver` 0.8.3 and `cross-spawn` 7.1.2 (#217),
+  `zod` 4.6.7 on the backend, `dompurify` 3.5.1 on the web (an override, as
+  `react-native-enriched-html` pins 3.4.17), and the development tools `vite`
+  8.4.4 and `ws` 7.5.15.
+
+Deploy the functions first, then the web. No rules or indexes change. The
+phones' half of the sign-out fix reaches them with the next app release; the
+backend's half covers the versions they run now. The version floor stays at
+0.27.1.
+
 ### 2026-12-16 — A Stats axis that lines up, and a selected bar that stays in view — v0.31.1
 
 - **Stats charts line up properly.** The value labels and gridlines now sit level with the bars, including in browsers that draw a horizontal scrollbar. A quiet stretch with no activity shows only the baseline rather than extra unlabelled rules.
