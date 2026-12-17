@@ -39,6 +39,7 @@ export {
   pruneNotifications,
 } from './notifications';
 export { onActivityNotice, noticeSweep } from './notices';
+export { onPushTokenWritten } from './pushDevices';
 export { healthCheck } from './health';
 export { mcp } from './mcp';
 export { mcpAttachmentUpload } from './mcpAttachmentTools';

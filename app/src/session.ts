@@ -484,6 +484,25 @@ export function useSession(): Session {
   return s;
 }
 
+/**
+ * How long sign-out waits for this device's registration to be removed. The
+ * delete settles only when the server acknowledges it, which offline is never.
+ * One given up on is cleared by the server when the next account registers the
+ * device (functions/src/pushDevices.ts).
+ */
+const UNREGISTER_WAIT_MS = 1500;
+
+function settleAtMost(p: Promise<unknown>, ms: number): Promise<void> {
+  return new Promise((resolve) => {
+    const timer = setTimeout(resolve, ms);
+    const done = () => {
+      clearTimeout(timer);
+      resolve();
+    };
+    p.then(done, done);
+  });
+}
+
 export async function signOut(): Promise<void> {
   stopWatchingUserDoc();
   // Before dropping the session: unregistering needs to know WHO to unregister,
@@ -491,7 +510,7 @@ export async function signOut(): Promise<void> {
   // would otherwise keep receiving the previous account's notifications.
   const uid = current.state === 'signed-in' ? current.user.uid : null;
   pushRegisteredFor = null;
-  if (uid) await unregisterPush(uid).catch(() => undefined);
+  if (uid) await settleAtMost(unregisterPush(uid), UNREGISTER_WAIT_MS);
   // Sign out of Google too, not just Firebase. On native, Google remembers the
   // account and the next sign-in silently reuses it — so without this there is
   // no way to switch users, and "Sign out" only appears to work. No-op on web.

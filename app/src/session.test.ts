@@ -56,6 +56,8 @@ let tokenDown = false;
 let tokenClaims: Profile = { role: 'member', status: 'pending' };
 /** While set, the token service has not answered yet: a read in flight. */
 let tokenHeld: Promise<void> | null = null;
+/** Removing this device's push registration: offline, the delete never settles. */
+let unregistering: Promise<void> = Promise.resolve();
 const warnings: unknown[][] = [];
 const listeners: { next: (s: Snap) => void; active: boolean }[] = [];
 const authCallbacks: ((u: FakeUser | null) => void)[] = [];
@@ -92,7 +94,7 @@ vi.mock('firebase/firestore', () => ({
 vi.mock('./firebase', () => ({ auth: fakeAuth, db: {} }));
 vi.mock('./env', () => ({ IS_DEV: false }));
 vi.mock('./auth/google', () => ({ googleSignOut: async () => undefined }));
-vi.mock('./notify', () => ({ registerPush: async () => undefined, unregisterPush: async () => undefined }));
+vi.mock('./notify', () => ({ registerPush: async () => undefined, unregisterPush: () => unregistering }));
 vi.mock('./liveQuery', () => ({ clearLiveResultCache: () => undefined }));
 vi.mock('./stats', () => ({ clearStatsCache: () => undefined }));
 vi.mock('./sentry', () => ({
@@ -173,6 +175,7 @@ beforeEach(async () => {
   tokenDown = false;
   tokenClaims = { role: 'member', status: 'pending' };
   tokenHeld = null;
+  unregistering = Promise.resolve();
   warnings.length = 0;
   listeners.length = 0;
   authCallbacks.length = 0;
@@ -352,5 +355,36 @@ describe('an approved account whose token service does not answer (#116)', () =>
     expect(done).toBe(false);
     await p;
     expect(session.sessionNow()).toMatchObject({ state: 'signed-in' });
+  });
+});
+
+describe('signing out', () => {
+  async function signedIn() {
+    await signInBeforeTheProfile();
+    profileWrittenAndHeard();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.sessionNow()).toMatchObject({ state: 'signed-in' });
+  }
+
+  it('finishes offline, where removing the push registration never settles', async () => {
+    await signedIn();
+    unregistering = new Promise(() => undefined);
+    void session.signOut();
+    await vi.advanceTimersByTimeAsync(1_500);
+    expect(session.sessionNow()).toEqual({ state: 'signed-out' });
+  });
+
+  it('waits for the registration to go while the server may still answer', async () => {
+    await signedIn();
+    let removed!: () => void;
+    unregistering = new Promise((resolve) => {
+      removed = resolve;
+    });
+    void session.signOut();
+    await vi.advanceTimersByTimeAsync(500);
+    expect(session.sessionNow()).toMatchObject({ state: 'signed-in' });
+    removed();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(session.sessionNow()).toEqual({ state: 'signed-out' });
   });
 });
