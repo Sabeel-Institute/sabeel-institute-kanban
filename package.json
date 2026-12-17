@@ -64,5 +64,10 @@
     "playwright": "^1.66.0",
     "typescript": "~6.0.3",
     "typescript-eslint": "^8.75.0"
+  },
+  "overrides": {
+    "react-native-enriched-html": {
+      "dompurify": "^3.5.0"
+    }
   }
 }
