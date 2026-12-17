@@ -38,15 +38,18 @@ describe('the functions lockfile', () => {
    * Cloud Build installs from THIS lock, while Dependabot and CI use the root
    * lock. A transitive security bump in the root lock (fast-xml-parser 5.12.1)
    * left this lock on the old transitive resolution because sync-functions-lock
-   * only pins direct dependencies; this holds the transitive parser family to
-   * the root lock so that drift cannot ship in a backend deploy again.
+   * only pins direct dependencies; this holds the patched families to the root
+   * lock so that drift cannot ship in a backend deploy again.
    */
-  it('keeps the fast-xml-parser family in step with the root lock', () => {
+  it('keeps security-patched transitive packages in step with the root lock', () => {
     for (const name of [
       'fast-xml-parser',
       'fast-xml-builder',
       'is-unsafe',
       'xml-naming',
+      'websocket-driver',
+      'websocket-extensions',
+      'cross-spawn',
     ]) {
       expect(
         { name, version: lock.packages[`node_modules/${name}`]?.version },
