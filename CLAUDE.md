@@ -410,6 +410,13 @@ who has left it, "Someone". Readers show the stored name first.
 
 ## Descriptions and comments are rich text
 
+- **How an agent signs in is app-kit's** (2026-12-24, `src/assistant-sign-in`,
+  its `docs/DESIGN-ASSISTANT-SIGN-IN.md`), one for the kanban and the LMS:
+  registration, the page, codes, tokens. `functions/src/mcpSignIn.ts` gives it
+  the kanban's words and who may connect; the tools stay here. People's agents
+  hold its client ids and tokens for months, so a change must read what earlier
+  versions wrote. `functions/package.json` never names app-kit: esbuild inlines
+  it, and Cloud Build would have to fetch it.
 - **Rich text is app-kit's** (2026-12-03): the stored format, converters,
   link rules, mentions, both editors, the display and the link panel live in
   `Sabeel-Institute/app-kit` (`src/rich-text`), shared with the LMS and

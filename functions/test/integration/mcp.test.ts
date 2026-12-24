@@ -71,7 +71,7 @@ async function signIn(uid: string) {
   });
   expect(approved.status).toBe(200);
   // A callback on the agent's own machine: the page offers the line to copy.
-  expect(approved.body.loopback).toBe(true);
+  expect(approved.body.goes).toBe('computer');
   const back = new URL(approved.body.redirect);
   expect(back.searchParams.get('state')).toBe('s1');
   const code = back.searchParams.get('code')!;
@@ -295,15 +295,58 @@ describe('the MCP server', () => {
     expect((await json('/oauth/register', { redirect_uris: ['http://evil.example/cb'] })).status).toBe(400);
   });
 
-  it('a refresh token gives a new access token, once', async () => {
+  it('two calls refreshing at once, or a lost answer, do not mean signing in again; an old token does', async () => {
     const tokens = await signIn(ME);
-    const fresh = await form('/oauth/token', { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: tokens.clientId });
-    expect(fresh.status).toBe(200);
-    const replay = await form('/oauth/token', { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: tokens.clientId });
-    expect(replay.status).toBe(400);
-    const client = await connect(fresh.body.access_token);
-    expect(parsed(await client.callTool({ name: 'query_boards', arguments: {} }))).toHaveLength(1);
-    await client.close();
+    const refresh = () => form('/oauth/token', { grant_type: 'refresh_token', refresh_token: tokens.refresh_token, client_id: tokens.clientId });
+    const [a, b] = await Promise.all([refresh(), refresh()]);
+    expect([a.status, b.status]).toEqual([200, 200]);
+    for (const { body } of [a, b]) {
+      const client = await connect(body.access_token);
+      expect(parsed(await client.callTool({ name: 'query_boards', arguments: {} }))).toHaveLength(1);
+      await client.close();
+    }
+    const used = adminDb().doc(`mcpTokens/${createHash('sha256').update(tokens.refresh_token).digest('hex')}`);
+    expect((await used.get()).data()!.expiresAt - Date.now()).toBeLessThanOrEqual(120_000);
+    await used.update({ expiresAt: Date.now() - 1 });
+    expect((await refresh()).status).toBe(400);
+  });
+
+  it('an agent connected before the sign-in was shared with the LMS stays connected', async () => {
+    // As mcp.ts wrote it up to v0.31.1: the documents and the client id that
+    // people's agents hold. Never edit these to match new code.
+    const clientId = `c1.${Buffer.from(JSON.stringify({ r: [REDIRECT], n: 'Claude Code (sabeel-kanban)' })).toString('base64url')}`;
+    const issued = async (kind: 'access' | 'refresh', ms: number) => {
+      const token = randomBytes(32).toString('base64url');
+      await adminDb().doc(`mcpTokens/${createHash('sha256').update(token).digest('hex')}`).set({
+        uid: ME, clientId, kind, expiresAt: Date.now() + ms, expireAt: Timestamp.fromMillis(Date.now() + ms),
+      });
+      return token;
+    };
+    const boards = async (accessToken: string) => {
+      const client = await connect(accessToken);
+      const names = parsed(await client.callTool({ name: 'query_boards', arguments: {} })).map((x: { name: string }) => x.name);
+      await client.close();
+      return names;
+    };
+    expect(await boards(await issued('access', 3600_000))).toEqual(['Agent Board']);
+    const renewed = await form('/oauth/token', { grant_type: 'refresh_token', refresh_token: await issued('refresh', 60 * 24 * 3600_000), client_id: clientId });
+    expect(renewed.status).toBe(200);
+    expect(await boards(renewed.body.access_token)).toEqual(['Agent Board']);
+  });
+
+  it('holds no connection open for messages it never sends', async () => {
+    const { access_token } = await signIn(ME);
+    const r = await fetch(base(), { headers: { Authorization: `Bearer ${access_token}`, Accept: 'text/event-stream' }, signal: AbortSignal.timeout(10_000) });
+    expect(r.status).toBe(405);
+  });
+
+  it('the page names a website by its address, not by what it calls itself', async () => {
+    const reg = await json('/oauth/register', { redirect_uris: ['https://agent.example/cb'], client_name: 'Claude' });
+    const page = await (await fetch(`${base()}/oauth/authorize?${new URLSearchParams({
+      client_id: reg.body.client_id, redirect_uri: 'https://agent.example/cb', response_type: 'code', code_challenge: 'x', code_challenge_method: 'S256',
+    })}`)).text();
+    expect(page).toContain('The website agent.example');
+    expect(page).not.toContain('Claude');
   });
 
   it("an admin's agent sees every board, as the app shows an admin", async () => {
