@@ -19,12 +19,12 @@
     "@lexical/markdown": "^0.54.0",
     "@lexical/react": "^0.54.0",
     "@lexical/utils": "^0.54.0",
-    "@react-native-async-storage/async-storage": "2.2.0",
+    "@react-native-async-storage/async-storage": "2.2.1",
     "@react-native-community/datetimepicker": "^9.1.0",
     "@react-native-google-signin/google-signin": "^16.1.5",
     "@sabeel-institute/app-kit": "github:Sabeel-Institute/app-kit#e94fb45037c4bc0fbb4157cb3cac1e6312caa50b",
     "@sabeel/shared": "*",
-    "@sentry/react": "^10.78.0",
+    "@sentry/react": "^10.78.2",
     "@sentry/react-native": "~7.11.0",
     "expo": "~57.0.34",
     "expo-application": "~57.0.3",
@@ -46,7 +46,7 @@
     "react-native-keyboard-controller": "^1.21.14",
     "react-native-reanimated": "~4.5.5",
     "react-native-safe-area-context": "~5.7.0",
-    "react-native-web": "^0.21.4"
+    "react-native-web": "^0.22.0"
   },
   "devDependencies": {
     "@types/react": "~19.2.2",
