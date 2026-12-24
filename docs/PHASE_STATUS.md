@@ -455,6 +455,23 @@ the team.
 
 ## Deploy log
 
+### 2026-12-24 — Backend: an agent's sign-in, shared with the LMS
+
+- **An agent is no longer signed out when two of its calls renew at once**, or
+  when an answer is lost on the way.
+- **Connecting an agent leaves an open Kanban tab signed in.** The sign-in page
+  signed out the browser's own session with it.
+- **The sign-in page names a website by its address**, not by the name it gives
+  itself, and warns of one it does not know. Cursor, VS Code and Windsurf can
+  connect through their own addresses.
+- An idle agent no longer holds a connection open.
+
+Agents connected before stay connected: checked by connecting to the version
+before, switching the functions under it, and using and renewing that
+connection. The addresses, the tools and the permissions are the same.
+
+Functions only. No rules, indexes, web or phone change.
+
 ### 2026-12-16 — Backend and web: signing out offline, one account per device
 
 - **Sign out works offline.** It waited for the server to confirm that this

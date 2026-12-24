@@ -4,16 +4,9 @@
  * One HTTP function behind Hosting (`/mcp`, `/oauth/*`, `/.well-known/oauth-*`):
  *
  * - MCP's own authorization (OAuth 2.1, PKCE, dynamic client registration),
- *   which Claude Code, Codex and claude.ai run by themselves. An unsigned call
- *   answers 401 naming the metadata and how to set up; `/oauth/authorize` is a
- *   Google sign-in (the sign-in gate applies). After it, an agent waiting on
- *   this computer's 127.0.0.1 gets the person sent back to it, and an agent on
- *   another computer gets a line to copy back (the person may be on a phone,
- *   driving a remote session): the page offers both.
- * - Nothing is stored that is not needed. A client registration is not
- *   stored at all: its id carries its redirect addresses. A sign-in code lives
- *   five minutes and a token its lifetime, each hashed, each with `expireAt`,
- *   which a Firestore TTL policy deletes.
+ *   which Claude Code, Codex and claude.ai run by themselves: app-kit's, one
+ *   for the kanban and the LMS (`mcpSignIn.ts`). An unsigned call answers 401
+ *   naming where to sign in and how to set up.
  * - Tools act as the signed-in person. The Firebase client uses their identity
  *   under Firestore rules. Server-managed operations, including membership,
  *   cloning and file transfers, check the same access predicates as the app.
@@ -21,11 +14,9 @@
  * Deployed with the functions, so every agent always has the latest.
  */
 import './setup';
-import { createHash, randomBytes } from 'node:crypto';
 import { onRequest, type Request } from 'firebase-functions/v2/https';
 import { logger } from 'firebase-functions/v2';
 import { getAuth as adminAuth } from 'firebase-admin/auth';
-import { Timestamp, getFirestore as adminDb } from 'firebase-admin/firestore';
 import { initializeApp, type FirebaseApp } from 'firebase/app';
 import { connectAuthEmulator, getAuth, signInWithCustomToken } from 'firebase/auth';
 import {
@@ -47,7 +38,6 @@ import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/
 import { z } from 'zod';
 import {
   FIREBASE_WEB_CONFIG,
-  MCP_ACCESS_MESSAGE,
   NOTES_DOC_ID,
   bucketFor,
   filterCards,
@@ -69,17 +59,8 @@ import { registerBoardWrites } from './mcpBoardTools';
 import { registerCardWrites } from './mcpCardTools';
 import { registerAttachmentTools } from './mcpAttachmentTools';
 import { mcpAccount } from './mcpAccess';
+import { signIn } from './mcpSignIn';
 
-/** The response `onRequest` hands its handler. */
-type Response = Parameters<Parameters<typeof onRequest>[0]>[1];
-
-const ACCESS_TTL_S = 3600;
-const REFRESH_TTL_MS = 90 * 24 * 3600 * 1000;
-const CODE_TTL_MS = 5 * 60 * 1000;
-
-const sha = (s: string) => createHash('sha256').update(s).digest('hex');
-const token = () => randomBytes(32).toString('base64url');
-const db = () => adminDb();
 const compact = (value: unknown) => JSON.stringify(value);
 
 // ---------------------------------------------------------------- the address
@@ -108,264 +89,6 @@ function setupGuide(base: string): string {
     'On another device: start the sign-in WITHOUT opening a browser here (Codex: `codex mcp login sabeel-kanban --no-browser`), send the person the sign-in link it prints, and ask them to tap "Copy for my agent" on the page shown after they sign in and paste the line to you. Give that line to the waiting login prompt. If your client instead waits on a 127.0.0.1 callback, request that exact pasted URL from this machine (for example with curl) to complete it.',
     'Do not open the kanban website in a browser or scrape it: everything is available through the MCP tools.',
   ].join('\n');
-}
-
-// ---------------------------------------------------------------- OAuth
-
-/**
- * A client registration, carried in its id rather than stored: open
- * registration means anyone may register any allowed redirect anyway, so a
- * record would add nothing but rows. Base64url JSON of the redirects and name.
- */
-interface Client {
-  r: string[];
-  n: string;
-}
-const encodeClient = (c: Client) => `c1.${Buffer.from(JSON.stringify(c)).toString('base64url')}`;
-function decodeClient(id: string): Client | null {
-  if (!id.startsWith('c1.') || id.length > 4000) return null;
-  try {
-    const c = JSON.parse(Buffer.from(id.slice(3), 'base64url').toString('utf8')) as Client;
-    return Array.isArray(c.r) && c.r.every((u) => typeof u === 'string' && redirectAllowed(u)) && typeof c.n === 'string' ? c : null;
-  } catch {
-    return null;
-  }
-}
-
-/** A redirect a native or web agent may use: https anywhere, http only to the agent's own machine. */
-function redirectAllowed(uri: string): boolean {
-  try {
-    const u = new URL(uri);
-    if (u.protocol === 'https:') return true;
-    return u.protocol === 'http:' && isLoopback(u.hostname);
-  } catch {
-    return false;
-  }
-}
-const isLoopback = (host: string) => ['localhost', '127.0.0.1', '[::1]'].includes(host);
-
-function register(req: Request, res: Response) {
-  const uris = req.body?.redirect_uris;
-  if (!Array.isArray(uris) || uris.length === 0 || uris.length > 10 || !uris.every((u) => typeof u === 'string' && redirectAllowed(u))) {
-    res.status(400).json({ error: 'invalid_redirect_uri' });
-    return;
-  }
-  const name = typeof req.body.client_name === 'string' ? req.body.client_name.slice(0, 80) : 'An agent';
-  res.status(201).json({
-    client_id: encodeClient({ r: uris, n: name }),
-    client_id_issued_at: Math.floor(Date.now() / 1000),
-    client_name: name,
-    redirect_uris: uris,
-    token_endpoint_auth_method: 'none',
-    grant_types: ['authorization_code', 'refresh_token'],
-    response_types: ['code'],
-  });
-}
-
-/** The request an authorize page carries, checked against the client it names. */
-function authRequest(p: Record<string, unknown>):
-  | { ok: true; clientId: string; redirectUri: string; challenge: string; state: string; name: string }
-  | { ok: false; error: string } {
-  const clientId = String(p.client_id ?? '');
-  const redirectUri = String(p.redirect_uri ?? '');
-  const client = decodeClient(clientId);
-  if (!client) return { ok: false, error: 'This agent is not registered. Ask it to connect again.' };
-  if (!client.r.includes(redirectUri)) return { ok: false, error: 'This agent asked to return somewhere it did not register.' };
-  if (p.response_type !== undefined && p.response_type !== 'code') return { ok: false, error: 'Unsupported response type.' };
-  if (p.code_challenge_method !== 'S256' || typeof p.code_challenge !== 'string' || !p.code_challenge) {
-    return { ok: false, error: 'This agent did not send a PKCE challenge.' };
-  }
-  return { ok: true, clientId, redirectUri, challenge: p.code_challenge, state: String(p.state ?? ''), name: client.n };
-}
-
-const esc = (s: string) => s.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`);
-
-function page(title: string, body: string, script = ''): string {
-  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>${esc(title)}</title><style>
-body{margin:0;background:#F6EBDD;color:#3A2F28;font:16px/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
-main{max-width:440px;margin:8vh auto;padding:0 16px}h1{font-size:22px;margin:0 0 12px}
-.card{background:#FBF6F0;border:1px solid #DFD1C1;border-radius:12px;padding:20px}
-button,a.btn{display:block;box-sizing:border-box;text-align:center;text-decoration:none;background:#83114F;color:#F9F2E9;border:0;border-radius:8px;padding:12px 16px;font-size:16px;width:100%;cursor:pointer;margin-top:12px}
-.alt{background:#FBF6F0;color:#83114F;border:1px solid #83114F}button:disabled{opacity:.5}
-.hint{color:#6A5748;font-size:14px;margin-top:12px}.err{color:#A32218}
-textarea{width:100%;box-sizing:border-box;font:13px/1.4 ui-monospace,monospace;padding:8px;border:1px solid #C9B7A7;border-radius:8px;background:#fff;color:#3A2F28;margin-top:8px}
-</style></head><body><main><div class="card"><h1>${esc(title)}</h1>${body}</div></main>${script}</body></html>`;
-}
-
-async function authorizePage(req: Request, res: Response) {
-  const r = authRequest(req.query as Record<string, unknown>);
-  res.set('Cache-Control', 'no-store');
-  if (!r.ok) {
-    res.status(400).send(page('Cannot connect', `<p class="err">${esc(r.error)}</p>`));
-    return;
-  }
-  const params = JSON.stringify({ client_id: r.clientId, redirect_uri: r.redirectUri, code_challenge: r.challenge, state: r.state });
-  const authPort = process.env.FUNCTIONS_EMULATOR ? (process.env.FIREBASE_AUTH_EMULATOR_HOST?.split(':')[1] ?? '') : '';
-  // The app's own Google sign-in, from Firebase's CDN; the domain hint is UX,
-  // the sign-in gate (beforeSignIn) is the boundary. After it: back to an
-  // agent on this computer, or a line to copy to an agent on another.
-  const script = `<script src="https://www.gstatic.com/firebasejs/12.0.0/firebase-app-compat.js"></script>
-<script src="https://www.gstatic.com/firebasejs/12.0.0/firebase-auth-compat.js"></script>
-<script>
-const params = ${params.replace(/</g, '\\u003c')};
-firebase.initializeApp(${JSON.stringify(FIREBASE_WEB_CONFIG)});
-const auth = firebase.auth();
-${authPort ? `auth.useEmulator('http://' + location.hostname + ':${authPort}');` : ''}
-const $ = (id) => document.getElementById(id);
-const phone = /Android|iPhone|iPad|Mobile/i.test(navigator.userAgent);
-const provider = new firebase.auth.GoogleAuthProvider();
-provider.setCustomParameters({ hd: 'oursabeel.com', prompt: 'select_account' });
-// A popup where the browser allows one; a full-page redirect where it does
-// not (in-app browsers, some phones), which comes back to this same page.
-auth.getRedirectResult().then((r) => r.user && finish(r.user)).catch((e) => show(e));
-function show(e) { $('msg').textContent = e.message || String(e); $('go').disabled = false; }
-$('go').onclick = async () => {
-  $('go').disabled = true; $('msg').textContent = '';
-  try {
-    const cred = await auth.signInWithPopup(provider);
-    await finish(cred.user);
-  } catch (e) {
-    if (['auth/popup-blocked', 'auth/operation-not-supported-in-this-environment', 'auth/cancelled-popup-request'].includes(e.code)) {
-      await auth.signInWithRedirect(provider); return;
-    }
-    show(e);
-  }
-};
-async function finish(user) {
-  $('go').disabled = true;
-  try {
-    const idToken = await user.getIdToken();
-    const r = await fetch(location.pathname.replace(/authorize$/, 'approve'), {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ ...params, idToken }),
-    });
-    const out = await r.json();
-    if (!r.ok) throw new Error(out.error_description || 'Could not connect.');
-    await auth.signOut();
-    if (!out.loopback) { location.href = out.redirect; return; }
-    $('signin').hidden = true; $('done').hidden = false;
-    $('back').href = out.redirect; $('line').value = out.redirect;
-    // On a phone the agent is almost always elsewhere: the copy box first.
-    if (phone) $('done').insertBefore($('elsewhere'), $('here'));
-  } catch (e) { show(e); }
-}
-$('copy').onclick = async () => {
-  $('line').select();
-  try { await navigator.clipboard.writeText($('line').value); $('copied').textContent = 'Copied. Paste it to your agent.'; }
-  catch { $('copied').textContent = 'Select the text above and copy it.'; }
-};
-</script>`;
-  res.send(
-    page(
-      'Connect your agent to the kanban',
-      `<div id="signin"><p><b>${esc(r.name)}</b> is asking to use Sabeel Kanban as you: to see your boards and cards, find what is waiting on you, and make changes to boards, cards, comments and files you can manage.</p>
-<p class="hint">${MCP_ACCESS_MESSAGE} Once connected, the agent uses your existing Kanban permissions. Sign in with your Sabeel Institute Google account.</p>
-<button id="go">Sign in with Google</button><p id="msg" class="hint err"></p></div>
-<div id="done" hidden><p>You're signed in. One last step, depending on where your agent runs:</p>
-<div id="here"><p class="hint"><b>Your agent is on this device:</b></p><a id="back" class="btn">Return to my agent</a></div>
-<div id="elsewhere"><p class="hint"><b>Your agent runs on another computer</b> (for example, you're on your phone, controlling a session on your computer): copy this line and paste it to your agent.</p>
-<textarea id="line" rows="4" readonly></textarea><button id="copy" class="alt">Copy for my agent</button><p id="copied" class="hint"></p></div>
-<p class="hint">The line works once, for five minutes, and only for the agent that asked.</p></div>`,
-      script,
-    ),
-  );
-}
-
-async function approve(req: Request, res: Response) {
-  const r = authRequest({ ...req.body, code_challenge_method: 'S256' });
-  if (!r.ok) {
-    res.status(400).json({ error: 'invalid_request', error_description: r.error });
-    return;
-  }
-  let uid: string;
-  try {
-    const decoded = await adminAuth().verifyIdToken(String(req.body.idToken ?? ''), true);
-    if (decoded.status !== 'active') {
-      res.status(403).json({ error: 'access_denied', error_description: 'Your account is not active in the kanban yet.' });
-      return;
-    }
-    uid = decoded.uid;
-  } catch {
-    res.status(401).json({ error: 'access_denied', error_description: 'Sign-in failed. Try again.' });
-    return;
-  }
-  const account = await mcpAccount(uid);
-  if (!account.ok) {
-    res.status(403).json({ error: 'access_denied', error_description: account.message });
-    return;
-  }
-  const code = token();
-  await db().doc(`mcpCodes/${sha(code)}`).set({
-    uid,
-    clientId: r.clientId,
-    redirectUri: r.redirectUri,
-    challenge: r.challenge,
-    ...expiry(CODE_TTL_MS),
-  });
-  const to = new URL(r.redirectUri);
-  to.searchParams.set('code', code);
-  if (r.state) to.searchParams.set('state', r.state);
-  res.json({ redirect: to.toString(), loopback: to.protocol === 'http:' && isLoopback(to.hostname) });
-}
-
-/** When a stored code or token stops working, twice: as a number for the checks, and as `expireAt` for the TTL policy that deletes it. */
-const expiry = (ms: number) => ({ expiresAt: Date.now() + ms, expireAt: Timestamp.fromMillis(Date.now() + ms) });
-
-/** A new access and refresh token for `uid`, stored hashed. */
-async function issue(uid: string, clientId: string) {
-  const access = token();
-  const refresh = token();
-  const batch = db().batch();
-  batch.set(db().doc(`mcpTokens/${sha(access)}`), { uid, clientId, kind: 'access', ...expiry(ACCESS_TTL_S * 1000) });
-  batch.set(db().doc(`mcpTokens/${sha(refresh)}`), { uid, clientId, kind: 'refresh', ...expiry(REFRESH_TTL_MS) });
-  await batch.commit();
-  return { access_token: access, token_type: 'Bearer', expires_in: ACCESS_TTL_S, refresh_token: refresh, scope: 'kanban' };
-}
-
-/** Read a stored code or token and delete it in one transaction: single use. */
-async function take(path: string) {
-  const ref = db().doc(path);
-  return db().runTransaction(async (tx) => {
-    const s = await tx.get(ref);
-    if (s.exists) tx.delete(ref);
-    return s.data();
-  });
-}
-
-async function tokenEndpoint(req: Request, res: Response) {
-  const b = req.body ?? {};
-  const fail = (error: string, description: string) => res.status(400).json({ error, error_description: description });
-  if (b.grant_type === 'authorization_code') {
-    const found = await take(`mcpCodes/${sha(String(b.code ?? ''))}`);
-    if (!found || found.expiresAt < Date.now()) return fail('invalid_grant', 'The code is unknown or expired. Sign in again.');
-    if (found.clientId !== b.client_id || found.redirectUri !== b.redirect_uri) return fail('invalid_grant', 'The code was issued to another client.');
-    if (createHash('sha256').update(String(b.code_verifier ?? '')).digest('base64url') !== found.challenge) {
-      return fail('invalid_grant', 'PKCE verification failed.');
-    }
-    const account = await mcpAccount(found.uid);
-    if (!account.ok) return fail('invalid_grant', account.message);
-    res.json(await issue(found.uid, found.clientId));
-    return;
-  }
-  if (b.grant_type === 'refresh_token') {
-    const found = await take(`mcpTokens/${sha(String(b.refresh_token ?? ''))}`);
-    if (!found || found.kind !== 'refresh' || found.expiresAt < Date.now()) return fail('invalid_grant', 'Sign in again.');
-    if (b.client_id && found.clientId !== b.client_id) return fail('invalid_grant', 'The token was issued to another client.');
-    const account = await mcpAccount(found.uid);
-    if (!account.ok) return fail('invalid_grant', account.message);
-    res.json(await issue(found.uid, found.clientId));
-    return;
-  }
-  fail('unsupported_grant_type', 'Use authorization_code or refresh_token.');
-}
-
-/** The uid an access token stands for, or null. No header: no read at all. */
-async function bearer(req: Request): Promise<string | null> {
-  const m = /^Bearer ([A-Za-z0-9_-]{20,100})$/.exec(req.get('authorization') ?? '');
-  if (!m) return null;
-  const t = (await db().doc(`mcpTokens/${sha(m[1])}`).get()).data();
-  return t && t.kind === 'access' && t.expiresAt > Date.now() ? (t.uid as string) : null;
 }
 
 // ---------------------------------------------------------------- as the person
@@ -1007,41 +730,27 @@ export const mcp = onRequest({ invoker: 'public', cors: true, memory: '512MiB', 
   const base = baseOf(req);
   const path = req.path.replace(/\/+$/, '') || '/';
   try {
-    if (req.method === 'GET' && path.startsWith('/.well-known/oauth-protected-resource')) {
-      res.json({ resource: `${base}/mcp`, authorization_servers: [base], bearer_methods_supported: ['header'], resource_name: 'Sabeel Kanban' });
-      return;
-    }
-    if (req.method === 'GET' && path.startsWith('/.well-known/oauth-authorization-server')) {
-      res.json({
-        issuer: base,
-        authorization_endpoint: `${base}/oauth/authorize`,
-        token_endpoint: `${base}/oauth/token`,
-        registration_endpoint: `${base}/oauth/register`,
-        response_types_supported: ['code'],
-        grant_types_supported: ['authorization_code', 'refresh_token'],
-        code_challenge_methods_supported: ['S256'],
-        token_endpoint_auth_methods_supported: ['none'],
-        scopes_supported: ['kanban'],
-      });
-      return;
-    }
-    if (req.method === 'POST' && path === '/oauth/register') return void register(req, res);
-    if (req.method === 'GET' && path === '/oauth/authorize') return void (await authorizePage(req, res));
-    if (req.method === 'POST' && path === '/oauth/approve') return void (await approve(req, res));
-    if (req.method === 'POST' && path === '/oauth/token') return void (await tokenEndpoint(req, res));
+    if (await signIn.handle(req, res, base)) return;
     // `/mcp` behind Hosting; `/` when the function is called by its own URL.
     if (path === '/mcp' || path === '/') {
-      const uid = await bearer(req);
+      const uid = await signIn.person(req);
       if (!uid) {
         res
           .status(401)
-          .set('WWW-Authenticate', `Bearer resource_metadata="${base}/.well-known/oauth-protected-resource"`)
+          .set('WWW-Authenticate', signIn.challenge(base))
           .json({ error: 'unauthorized', error_description: setupGuide(base) });
         return;
       }
       const account = await mcpAccount(uid);
       if (!account.ok) {
         res.status(403).json({ error: 'access_denied', error_description: account.message });
+        return;
+      }
+      // A GET asks to hold a stream open for messages the server starts. It
+      // never starts one, and an idle agent would keep an instance running and
+      // paid for; the protocol's answer is 405, which clients take quietly.
+      if (req.method !== 'POST') {
+        res.status(405).set('Allow', 'POST').json({ error: 'method_not_allowed' });
         return;
       }
       const { user, access } = account;
