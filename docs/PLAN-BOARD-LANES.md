@@ -6,7 +6,7 @@ of a concept page with phone prototypes. That page is private; ask Faisal for
 it if a drawing would settle a question this text leaves open.
 
 This document is the hand-off to whoever implements. Read all of it before
-writing code, then read `CLAUDE.md` § "The method": its six practices are the
+writing code, then read `docs/VERIFYING.md` § "The method": its six practices are the
 definition of done for every step here, and § 9 below says where each one
 bites in this work.
 
@@ -404,7 +404,7 @@ each and never touch a 631-line scroll.
 - Someone who is not an owner sees the pages they can use today (People,
   Labels, History) under the title that screen has today.
 - Each page keeps its text drafts in its own editor components. Do not hoist
-  a draft to the screen (`CLAUDE.md` § State: a draft belongs to the
+  a draft to the screen (`docs/STATE-AND-DATA.md`: a draft belongs to the
   component that owns the field).
 - Tests: `screens-e2e.mjs` visits every page at every width (raise `SCREENS`),
   with a way out of each. `web-e2e.mjs` already drives settings by role and
@@ -463,7 +463,7 @@ resolver beside `columnNameFor`.
 | `CardScreen.tsx` | A second `Select`, "Lane", beside the column's (line ~333), only when `lanesLive`. "No lane" is offered only while the card has none. The card's own overdue line (line ~167) respects `isFinished`. |
 | `Subtasks.tsx` and the create call in `CardScreen.tsx` (~line 399) | A new subtask takes its parent's `laneId`. |
 | `CardFace.tsx` | Takes whether the card is finished and drops the overdue styling when it is. It is drawn by the boards, My Work and Search: tick each caller. |
-| `BulkBar.tsx` | **No new icon.** The bar holds five actions because six do not fit a 320px phone (`CLAUDE.md` § UI conventions). The existing "Move selected cards" mode gains a "Lane" `Select` under "Destination column" on a board with lanes, either or both of which may be changed. |
+| `BulkBar.tsx` | **No new icon.** The bar holds five actions because six do not fit a 320px phone (`docs/INTERFACE.md`). The existing "Move selected cards" mode gains a "Lane" `Select` under "Destination column" on a board with lanes, either or both of which may be changed. |
 | `MyWorkScreen.tsx`, `SearchScreen.tsx`, `search.ts` | Decision C: Overdue means unfinished. Both already load the person's boards for names; resolve `isFinished` from those. No lane is shown or filtered on either screen. |
 | `BoardArchiveScreen.tsx` | Nothing to draw. Confirm a restore keeps the lane. |
 | `ActivityLog.tsx`, `BoardHistory.tsx` | Word the new entries. |
@@ -528,7 +528,7 @@ field whose value changed, keyed by field id so a rename is a rename).
   button that opens the editor.
 - For owners and admins, values are edited on the page. A date uses
   `DateField`. Each value is its own editor component holding its own draft,
-  closing only once its write lands (`CLAUDE.md` § State, both rules). One
+  closing only once its write lands (`docs/STATE-AND-DATA.md`, both rules). One
   board write per saved value, through `updateBoard`.
 - The edit icon (an `IconAction`, labelled "Edit fields") opens the field
   editor: rename in place, remove after a confirmation that names the value
@@ -561,7 +561,7 @@ already on the lagging list from step 1.
   with `from` the source's name and the caller as actor.
 - General page: a `Switch`-style row "This board is a template" with one line
   under it saying what it does. Note RNW's `Switch` cannot be themed (the
-  skill's "How this stack fools you"); use whatever the app's settings rows
+  ci-tools' "How this stack fools you"); use whatever the app's settings rows
   already use for a toggle.
 - `sortBoardsForList` gains a `templates` bucket, taken out before
   favourites and recents, so a marked board appears once, under Templates.
@@ -598,7 +598,7 @@ already on the lagging list from step 1.
   allowed ten such lookups. Do not virtualise the list either, since an
   unmounted row stops listening and its board would lose its place in "most
   overdue". Branch on each board's `status`: a board whose cards failed to
-  load must say so on its row, not show a row of empty marks (`CLAUDE.md` §
+  load must say so on its row, not show a row of empty marks (`docs/STATE-AND-DATA.md`,
   State: a live query has three states).
 - **Per person.** Order and hidden boards are written to the person's own
   user document, read with the same `useLiveDoc` shape as `useMyBoardPrefs`.
@@ -654,7 +654,7 @@ already on the lagging list from step 1.
 
 ## 10. Documents that change
 
-- `CLAUDE.md` § Product invariants: "No dashboards, … alternate board views"
+- `docs/INVARIANTS.md`: "No dashboards, … alternate board views"
   no longer holds as written. Rewrite the bullet to say what is now true:
   lanes are part of the one board view, the overview is the one cross-board
   view besides My Work, and both are invisible to boards that do not use

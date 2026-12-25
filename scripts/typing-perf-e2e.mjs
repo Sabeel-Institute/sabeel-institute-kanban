@@ -138,7 +138,7 @@ await board('perf_light', 'Empty board', [{ id: 'lc0', name: 'To Do' }], 0);
 // fields), two runs measured ratios of 3.00 and 0.92. Twenty rows of text cost
 // too little to re-render for a ratio to see it above the noise, so the arm
 // could not be relied on to fail. `DetailValue` owning its draft is held by
-// its structure instead (CLAUDE.md, "A text draft belongs to the component
+// its structure instead (docs/STATE-AND-DATA.md, "A text draft belongs to the component
 // that owns the field").
 
 // Both cards live on the EMPTY board: the card screen replaces the board, so

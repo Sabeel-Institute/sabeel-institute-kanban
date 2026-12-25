@@ -198,7 +198,7 @@ function DetailValue({
         <Hint>{field.name}</Hint>
         {!value ? (
           // Secondary, not muted: "nothing here" is information, and muted
-          // text measures under 3:1 (CLAUDE.md, Caption vs Hint).
+          // text measures under 3:1 (docs/INTERFACE.md, Caption vs Hint).
           <Text style={[type.body, { color: t.text.secondary }]}>Not set</Text>
         ) : link ? (
           // Opened only when it is http or https, checked again here: another

@@ -13,7 +13,7 @@ import { Body, Button, Hint, Row } from '../ui';
  *
  * Mounted only while editing, so the draft and the version it started from
  * are seeded once and the unmount is the reset (the `AddCardForm` shape in
- * CLAUDE.md): a reseeding effect here would pour a colleague's save over
+ * docs/STATE-AND-DATA.md): a reseeding effect here would pour a colleague's save over
  * what is being typed, which is the conflict this editor exists to show.
  *
  * Closes only once the save LANDS (`onClosed` inside the `run`). A save over

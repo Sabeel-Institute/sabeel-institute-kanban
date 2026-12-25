@@ -10,13 +10,14 @@ Node 22+, **two** JDKs — 21 for the emulators (they are Java), 17 as the defau
 `java` because the Android Gradle Plugin targets it — and the Android SDK with
 the `tb_emu` AVD.
 
-Do not install these by hand. The `expo-firebase-stack` skill in
-`../agent-skills/` carries a bootstrap that does the lot under `$HOME` with no
-root, and is idempotent:
+Do not install these by hand. ci-tools carries a bootstrap that does the lot
+under `$HOME` with no root, and is idempotent (a new machine has no
+`node_modules` yet, so it runs from a clone):
 
 ```sh
-../agent-skills/skills/expo-firebase-stack/tools/check-host.sh   # what is missing
-../agent-skills/skills/expo-firebase-stack/tools/bootstrap-linux.sh \
+git clone https://github.com/Sabeel-Institute/ci-tools /tmp/ci-tools
+/tmp/ci-tools/tools/check-host.sh   # what is missing
+/tmp/ci-tools/tools/bootstrap-linux.sh \
     --jdk21-aliases SABEEL --repo "$PWD"
 ```
 
@@ -199,7 +200,7 @@ curl -X DELETE "http://127.0.0.1:61202/emulator/v1/projects/demo-sabeel-kanban/a
 > proves a `'worklet'` directive really became a worklet factory instead of
 > being dropped.
 > **Builds are unaffected** — Gradle needs no KVM, so `build:aab` and the APK
-> path work normally. `../agent-skills/skills/expo-firebase-stack/tools/check-host.sh`
+> path work normally. `node_modules/@sabeel-institute/ci-tools/tools/check-host.sh`
 > gives the verdict and the numbers.
 >
 > A freshly created AVD also comes up on `com.android.settings.FallbackHome`
@@ -774,7 +775,7 @@ It feeds seeded markdown through Node ports of Android's `EnrichedParser.java`
 and iOS's `HtmlParser.mm` and compares, per surface, what the phone would draw
 and what an unedited save in the phone editor would store with the document
 the web draws. Run it whenever `react-native-enriched-html` or app-kit's
-converters change; app-kit's `CLAUDE.md` says how to read it. app-kit's CI
+converters change; app-kit's `AGENTS.md` says how to read it. app-kit's CI
 runs it on every pull request, with its own browser suite and phone flows
 against a one-screen harness app on the Android emulator and the iPhone
 simulator: what the editor does is proved there, once. This app's checks are
@@ -809,6 +810,6 @@ With the emulators running and the app open:
 - `docs/DEPLOY.md` — deploying, the release APK, Google Play, rollback.
 - `docs/BRAND.md` — the colour authority. Read before any design decision.
 - `docs/INHERITED-STACK.md` — what the sibling time-tracker already paid for.
-- `docs/STACK-GOTCHAS.md` — a stub; the traps live in the public
-  `expo-firebase-stack` skill, because they are true for anyone on this stack.
+- `node_modules/@sabeel-institute/ci-tools/docs/` — the traps of this stack and the store
+  decisions, shared by every Sabeel app, one file per topic.
 - `TODO.md` — the console work only you can do.

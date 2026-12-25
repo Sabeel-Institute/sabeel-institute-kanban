@@ -18,7 +18,7 @@ sabeel-institute-kanban/
 │                              #  the time tracker still has none)
 ├── .firebaserc                # the real project id: sabeel-institute-kanban
 ├── firestore.rules / firestore.indexes.json
-├── CLAUDE.md, README.md, TODO.md, docs/
+├── AGENTS.md, README.md, TODO.md, docs/
 ├── ci-tools.json              # this app's settings for the shared CI, release and device
 │                              # tooling (Sabeel-Institute/ci-tools, `npx sabeel-ci <command>`)
 ├── scripts/                   # the app's own: browser suites, seed, grant-admin, migrations

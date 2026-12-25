@@ -1,7 +1,7 @@
 /**
  * The institute's rules, and Report a problem: what every Sabeel app adds
- * because people post in it (decided by Faisal 2026-10-16; the
- * `sabeel-app-stores` skill, decision 4, and docs/STORE-RELEASE.md § 4).
+ * because people post in it (decided by Faisal 2026-10-16; ci-tools'
+ * docs/stores/decisions.md, decision 4, and docs/STORE-RELEASE.md § 4).
  *
  * The app and the callables both read these, so neither holds its own copy of
  * a limit the other enforces.

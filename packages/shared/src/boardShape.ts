@@ -7,7 +7,7 @@ import type { BoardField, BoardLane } from './types';
  * the app writes left out.
  *
  * The rules bound these lists and cannot look inside them, so their contents
- * are the app's to keep (CLAUDE.md, "Contents are app-kept"). A board's owners
+ * are the app's to keep (docs/INVARIANTS.md, "Contents are app-kept"). A board's owners
  * are trusted, but a malformed entry from any client would otherwise reach
  * every reader: the overview of every admin, which lists every board, would
  * throw on a lane with no name, and so would the history trigger on every

@@ -15,7 +15,7 @@
 > not the first conversion, is the risk. See "What the build actually measured"
 > at the foot of this file.
 
-**No code changed.** This revisits the `CLAUDE.md` invariant *"descriptions are
+**No code changed.** This revisits the invariant (`docs/RICH-TEXT-AND-AGENTS.md`) *"descriptions are
 markdown in a native TextInput — never a WebView rich-text editor"*, at Faisal's
 request. The goal he set: **the user sees and edits rich text; markdown stays the
 storage format.**

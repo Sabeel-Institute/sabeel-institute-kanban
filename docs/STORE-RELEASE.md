@@ -2,9 +2,9 @@
 
 Kanban's store answers, its review account and where it stands. The method and
 the decisions every Sabeel app shares, numbered 1–10, are in the
-[`sabeel-app-stores` skill](https://github.com/Sabeel-Institute/brand/blob/main/skills/sabeel-app-stores/SKILL.md).
-When this file and the skill disagree about a shared decision, the skill wins
-and this file is the one to fix. Building and shipping: `docs/DEPLOY.md` and
+[shared store decisions](https://github.com/Sabeel-Institute/ci-tools/blob/main/docs/stores/decisions.md)
+(`node_modules/@sabeel-institute/ci-tools/docs/stores/`). When this file and they
+disagree about a shared decision, they win and this file is the one to fix. Building and shipping: `docs/DEPLOY.md` and
 `docs/IOS-BUILD.md`.
 
 ## Where it stands (2026-10-16)
@@ -39,7 +39,7 @@ server side is live; its link reaches the web with the next hosting deploy.
 ### 1. The app never creates an account
 
 Both stores require in-app account deletion only from an app that creates
-accounts or points at somewhere that does; Kanban does neither (skill,
+accounts or points at somewhere that does; Kanban does neither (shared
 decision 1). Built 2026-08-18 in v0.10.0.
 
 **What breaks it.** Signing out afterwards does not unmake the Auth record or
@@ -137,7 +137,7 @@ a phone.
 
 ### 2. Sign in with Apple
 
-Not required (skill, decision 2): staff sign in with existing Workspace
+Not required (shared decision 2): staff sign in with existing Workspace
 accounts, 4.8's education/enterprise exemption, and the email door is
 first-party. Sign in with Apple is not enabled on the App ID
 (`docs/IOS-BUILD.md`).
@@ -155,7 +155,7 @@ Decided by Faisal on 2026-10-15, in his words:
   see any of our actual data." — "That way there's no special code for app
   reviewer."
 
-So nothing in the app is about reviewers (skill, decision 3):
+So nothing in the app is about reviewers (shared decision 3):
 
 - **The door.** A plain **Sign in with email** link under the Google button.
   Password sign-in is accepted for one address, `PASSWORD_SIGN_IN_EMAIL` =
@@ -224,13 +224,13 @@ What Kanban users post: cards (title and rich-text description), comments with
 links and @mentions, and attachments of any type up to 10 MB. Everything is
 seen only by members of the same board (and admins, who see every board).
 
-Kanban has the skill's two pieces (decision 4, decided by Faisal 2026-10-16),
+Kanban has the two shared pieces (decision 4, decided by Faisal 2026-10-16),
 **built 2026-10-16** on branch `rules-and-report` and released with the next
 version, which must precede any App Store submission or Play production
 release:
 
 1. **The institute's rules, accepted once.** `RulesScreen`
-   (`app/src/screens/GateScreens.tsx`): the skill's text with "Kanban",
+   (`app/src/screens/GateScreens.tsx`): the shared text with "Kanban",
    "staff", "your board" and "More", and two buttons, **I agree** and **Sign
    out**. It states no minimum age. `App.tsx` renders it INSTEAD of the
    signed-in app for an active account whose user document does not carry
@@ -293,7 +293,7 @@ removal. An admin blocks a user from the service by disabling the account in
 People, which revokes its sessions and leaves it only the account-disabled
 screen. Board owners and admins can already delete any comment.
 
-**@mentions, decided by Faisal 2026-10-16: argue first** (the skill, decision
+**@mentions, decided by Faisal 2026-10-16: argue first** (shared decision
 9). Play requires in-app blocking for "UGC features that enable 1:1 user
 interaction with specific users (for example, direct messaging, tagging,
 mentioning)", and Kanban has @mentions: a mention notifies the person named.
@@ -315,7 +315,7 @@ mentions.
 
 ### 5. Adults only
 
-Every Kanban user is an adult on the institute's staff (skill, decision 5). The
+Every Kanban user is an adult on the institute's staff (shared decision 5). The
 privacy policy says the app is not offered to children under 13; the rules
 state no minimum age, which would otherwise force Apple's rating up.
 
@@ -361,7 +361,7 @@ state no minimum age, which would otherwise force Apple's rating up.
 ### 8. Play signing: a Google-generated key
 
 Kanban took Play's Google-generated app signing key in August 2026; the key in
-the vault is the upload key. The consequences (skill, decision 8):
+the vault is the upload key. The consequences (shared decision 8):
 
 - Play installs run under Google's key; its SHA-1 is registered in Firebase, or
   Google sign-in fails with `DEVELOPER_ERROR` for Play users only
@@ -451,7 +451,7 @@ sign-in screen, tap Sign in with email under the Google button."
 
 ## Review notes
 
-The skill's template, filled in for Kanban. Paste into App Store Connect's App
+The shared template, filled in for Kanban. Paste into App Store Connect's App
 Review Information notes, and adapted into Play's App access. The password goes
 in the sign-in fields, never in the notes.
 
@@ -542,16 +542,16 @@ on TestFlight and Play internal testing (§ 9).
 - [ ] Confirm `privacy@oursabeel.com` exists (a Workspace group, two admins).
 - [ ] The privacy policy read by someone who did not write it.
 - [ ] Texas SB 2420: a question for a lawyer before any public listing
-      (Play production is one; skill, decision 5).
+      (Play production is one; shared decision 5).
 
 ## Legal position
 
-Driven by the store rules, not statute: the skill's decision 7 (Texas TDPSA,
+Driven by the store rules, not statute: shared decision 7 (Texas TDPSA,
 CCPA, FERPA, GDPR, COPPA). Do not cite FERPA.
 
 ## Sources
 
-- [The `sabeel-app-stores` skill](https://github.com/Sabeel-Institute/brand/blob/main/skills/sabeel-app-stores/SKILL.md)
+- [The shared store decisions](https://github.com/Sabeel-Institute/ci-tools/blob/main/docs/stores/decisions.md)
 - Apple — [Offering account deletion in your app](https://developer.apple.com/support/offering-account-deletion-in-your-app/)
 - Apple — [App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/)
   (1.2 user-generated content, 2.1 demo accounts, 4.8 login services, 5.1.1

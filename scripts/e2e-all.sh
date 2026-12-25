@@ -21,7 +21,7 @@
 #      on a port the corpse still held.
 #   2. Waiters written as `pgrep -f "e2e.sh"` / `until ! pgrep ...` match the
 #      WAITING SHELL'S OWN command line, so they wait on themselves forever.
-#      This is the same shape as the `pkill -f` trap CLAUDE.md already warns
+#      This is the same shape as the `pkill -f` trap DEVELOPING.md already warns
 #      about, and writing the warning down did not stop it being rewritten three
 #      times in one session. So the fix is a script, not a rule: there is now
 #      nothing left to hand-roll.

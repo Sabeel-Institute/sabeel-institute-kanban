@@ -232,7 +232,7 @@ const styles = StyleSheet.create({
  * a second form beside that button would ask everyone which one is theirs.
  *
  * The drafts live HERE, not on the screen — the field's own component owns its
- * text (CLAUDE.md, State) — and `run`/`busy` come from the screen, so this and
+ * text (docs/STATE-AND-DATA.md) — and `run`/`busy` come from the screen, so this and
  * Google share one busy state and one error card. A refusal a person caused
  * (a wrong password) is said here, in a sentence, and not reported.
  */
