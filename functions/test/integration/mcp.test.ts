@@ -762,6 +762,13 @@ describe('agents on every version of the protocol', () => {
     expect(listed).toMatchObject({ ...json, body: { result: { tools: expect.arrayContaining([expect.objectContaining({ name: 'add_card' })]) } } });
   });
 
+  it('one that names a newer version while connecting the old way is let in', async () => {
+    const { access_token } = await signIn(ME);
+    const connect = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } } };
+    const begun = await send(access_token, connect, { 'MCP-Protocol-Version': CURRENT });
+    expect(begun).toMatchObject({ status: 200, type: 'application/json', body: { result: { protocolVersion: '2025-11-25' } } });
+  });
+
   it('one on the current version reads and writes in it from the first request, and may not hold a connection open', async () => {
     const { access_token } = await signIn(ME);
     const refused: number[] = [];
