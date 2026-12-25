@@ -12,7 +12,7 @@ import {
 } from '@sabeel/shared';
 import { attachmentInputs, withAttachments } from './mcpAttachmentTools';
 import { agentEdit } from './agentActivity';
-import { agentRichText, cardLink, check, docId, itemNamed, named, RICH_TEXT_HELP, word, writeResult, type McpActor, type WriteBoard, type WriteTools } from './mcpWrite';
+import { agentRichText, cardLink, check, docId, itemNamed, makeOnce, named, RICH_TEXT_HELP, word, writeResult, type McpActor, type WriteBoard, type WriteTools } from './mcpWrite';
 
 type Card = CardDoc & { id: string };
 
@@ -163,7 +163,9 @@ async function transferCards(fs: Firestore, me: McpActor, board: WriteTools['boa
     cross ? boardCards(fs, target.id) : Promise.resolve(null),
     cross ? labelList(fs) : Promise.resolve([]),
   ]);
-  return runTransaction(fs, async (tx) => {
+  // A copy's id, by the card it copies.
+  const copies = new Map(copy ? f.card_ids.map((id) => [id, doc(collection(fs, 'cards'))]) : []);
+  const transfer = async (tx: Transaction) => {
     const selected = await Promise.all([...new Set(f.card_ids)].map((id) => readCard(fs, id, tx)));
     if (selected.some((c) => c.boardId !== first.boardId || c.archived)) throw new Error('Choose open cards from one source board.');
     const dest = await readBoard(fs, target.id, tx);
@@ -201,7 +203,7 @@ async function transferCards(fs: Firestore, me: McpActor, board: WriteTools['boa
       const labelIds = cross ? labelIdsAfterBoardChange(card.labelIds, labels, dest.id) : card.labelIds;
       const assigneeUids = cross ? keepMembers(card.assigneeUids) : card.assigneeUids;
       const common = { boardId: dest.id, columnId: column.id, rank, labelIds, assigneeUids, ...agentEdit(me.uid, now, copy ? undefined : card) };
-      const ref = copy && !f.preview ? doc(collection(fs, 'cards')) : cardRef(fs, card.id);
+      const ref = (!f.preview && copies.get(card.id)) || cardRef(fs, card.id);
       if (copy && !f.preview) {
         tx.set(ref, {
           ...newCardDoc({ boardId: dest.id, columnId: column.id, title: card.title, uid: me.uid, lastRank: null, subscribe: members.includes(me.uid), laneId: lane, now }),
@@ -229,7 +231,10 @@ async function transferCards(fs: Firestore, me: McpActor, board: WriteTools['boa
       };
     });
     return { cards: results, ...(f.preview ? { preview: true } : {}) };
-  });
+  };
+  // The copies land together, so one of them stands for all.
+  const [firstCopy] = copies.values();
+  return firstCopy ? makeOnce(fs, firstCopy, transfer) : runTransaction(fs, transfer);
 }
 
 function commentPeople(board: WriteBoard) {
@@ -248,7 +253,8 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
     const target = await board(fs, key);
     const labels = f.labels ? await labelList(fs) : [];
     const cards = await boardCards(fs, target.id);
-    const saved = await runTransaction(fs, async (tx) => {
+    const ref = doc(collection(fs, 'cards'));
+    const saved = await makeOnce(fs, ref, async (tx) => {
       const dest = await readBoard(fs, target.id, tx);
       openBoard(dest);
       const column = itemNamed(dest.columns, f.column, 'column');
@@ -261,7 +267,6 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
       const member = dest.memberUids?.includes(me.uid) ?? false;
       if (f.subscribe && !member) throw new Error('Only a board member can subscribe to a card.');
       const now = Date.now();
-      const ref = doc(collection(fs, 'cards'));
       const { dueDate: _dueDate, ...details } = detailPatch(f, dest, me);
       tx.set(ref, {
         ...newCardDoc({ boardId: dest.id, columnId: column.id, title: f.title, uid: me.uid, lastRank: lastRank(cards, column.id), subscribe: f.subscribe ?? member, laneId: lane, now }),
@@ -390,7 +395,7 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
     const path = collection(fs, 'cards', f.card_id, 'comments');
     const ref = f.comment_id ? doc(path, f.comment_id) : doc(path);
     const now = Date.now();
-    const card = await runTransaction(fs, async (tx) => {
+    const write = async (tx: Transaction) => {
       const current = await readCard(fs, f.card_id, tx);
       const target = await readBoard(fs, current.boardId, tx);
       const candidates = commentPeople(target);
@@ -405,7 +410,8 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
         tx.set(ref, { ...newCommentDoc({ authorUid: me.uid, body: asStored(), candidates, now }), via: 'agent' });
       }
       return current;
-    });
+    };
+    const card = await (f.comment_id ? runTransaction(fs, write) : makeOnce(fs, ref, write));
     return writeResult({ commented: ref.id, on: card.title, url: cardLink(card.id), edited: !!f.comment_id });
   }));
 }
