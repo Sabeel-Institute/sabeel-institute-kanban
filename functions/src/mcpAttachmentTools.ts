@@ -199,12 +199,12 @@ export const mcpAttachmentUpload = onRequest({
 export function registerAttachmentTools({ server, run, me }: WriteTools, base: string) {
   server.registerTool('prepare_attachments', {
     description: 'Prepare uploads for an existing card or retry preparation. PUT each file’s raw bytes to its upload_url with the supplied headers.',
-    inputSchema: { card_id: docId, attachments: attachmentInputs },
+    inputSchema: z.object({ card_id: docId, attachments: attachmentInputs }),
   }, (f) => run(async () => writeResult({ card_id: f.card_id, attachments: await prepareAttachments(base, me, f.card_id, f.attachments) })));
 
   server.registerTool('get_attachment_url', {
     description: 'Get a temporary download URL for a ready attachment. Find its id with query_cards include.attachments.',
-    inputSchema: { card_id: docId, attachment_id: docId },
+    inputSchema: z.object({ card_id: docId, attachment_id: docId }),
   }, (f) => run(async (fs: Firestore) => {
     // A rules-checked read of this subcollection authorizes signing its URL.
     const snap = await getDoc(doc(fs, 'cards', f.card_id, 'attachments', f.attachment_id));

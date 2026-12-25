@@ -417,6 +417,19 @@ who has left it, "Someone". Readers show the stored name first.
   hold its client ids and tokens for months, so a change must read what earlier
   versions wrote. `functions/package.json` never names app-kit: esbuild inlines
   it, and Cloud Build would have to fetch it.
+- **An agent is answered in the version of the protocol it speaks**
+  (`functions/src/mcpVersions.ts`, the same file in the LMS): 2026-07-28, and
+  the ones before it that begin with `initialize`, which an agent may keep for
+  months. `@modelcontextprotocol/server` serves them all;
+  `@modelcontextprotocol/sdk` is here for the tests alone, as the client those
+  agents run. Roll forward from a release that added a version, not back: an
+  agent settled on it has its calls refused by code that does not know it,
+  until its person starts a new conversation.
+- **A tool's name, inputs and description are held by
+  `functions/test/integration/mcpTools.json`.** A ChatGPT workspace shows the
+  tools as its administrator last accepted them, so a change waits there for a
+  refresh. Change one on purpose, rerun the test with `-u`, and say so in the
+  pull request.
 - **Rich text is app-kit's** (2026-12-03): the stored format, converters,
   link rules, mentions, both editors, the display and the link panel live in
   `Sabeel-Institute/app-kit` (`src/rich-text`), shared with the LMS and

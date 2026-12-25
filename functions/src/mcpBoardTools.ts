@@ -219,7 +219,7 @@ async function updateBoard(id: string, me: McpActor, f: Changes & { archived?: b
 export function registerBoardWrites({ server, run, me, board }: WriteTools) {
   server.registerTool('create_board', {
     description: 'Create a blank board with the app’s default columns. Use clone_board when the person wants to start from an existing board or template. Returns the new board’s id and link.',
-    inputSchema: { name: word },
+    inputSchema: z.object({ name: word }),
   }, ({ name }) => run(async (fs: Firestore) => {
     check(validateBoardName(name));
     const now = Date.now();
@@ -237,11 +237,11 @@ export function registerBoardWrites({ server, run, me, board }: WriteTools) {
       'Copies columns, lanes, the board colour, the board notes (without their history), board detail fields with blank values, and unarchived cards and their subtasks. Card assignees and due dates start empty.',
       'Subscriptions default to off. Use update_board with the new board id to fill detail values or add members when requested.',
     ].join(' '),
-    inputSchema: {
+    inputSchema: z.object({
       board: word.describe('Source board or template name or id'), name: word.describe('Name for the new board'),
       subscribe: z.boolean().optional().describe('Subscribe yourself to every cloned card. Default false.'),
       clone_id: z.string().regex(/^[A-Za-z0-9]{20}$/).optional().describe('Reuse a previously supplied id if retrying a clone. Usually omit.'),
-    },
+    }),
   }, (f) => run(async (fs) => {
     const source = await board(fs, f.board);
     const result = await cloneBoardFor(me, {
@@ -262,11 +262,11 @@ export function registerBoardWrites({ server, run, me, board }: WriteTools) {
       'Read them first (query_boards include notes) and send back the whole page with the version you read, 0 for a board with none.',
       'If someone saved since, this is refused: read again, merge, and send the new version. Anyone on the board may write the notes; every save is in their history.',
     ].join(' '),
-    inputSchema: {
+    inputSchema: z.object({
       board: word,
       text: z.string().max(BOARD_NOTES_MAX).describe(`${RICH_TEXT_HELP} An empty text empties the notes.`),
       version: z.number().int().min(0).describe('The version read with query_boards'),
-    },
+    }),
   }, (f) => run(async (fs) => {
     const target = await board(fs, f.board);
     const ref = doc(fs, 'boards', target.id, 'notes', NOTES_DOC_ID);
@@ -298,7 +298,7 @@ export function registerBoardWrites({ server, run, me, board }: WriteTools) {
 
   server.registerTool('list_addable_people', {
     description: 'Find people eligible to be added to this board, by display name. Give the returned id to update_board members.add when needed.',
-    inputSchema: { board: word, name: word.optional() },
+    inputSchema: z.object({ board: word, name: word.optional() }),
   }, (f) => run(async (fs) => {
     const target = await board(fs, f.board);
     if (!canManageBoard(me, target)) throw new Error('Only a board owner or an admin can add members.');
@@ -311,6 +311,6 @@ export function registerBoardWrites({ server, run, me, board }: WriteTools) {
 
   server.registerTool('set_board_archived', {
     description: 'Archive a board with archived:true or restore it with archived:false.',
-    inputSchema: { board: word, archived: z.boolean() },
+    inputSchema: z.object({ board: word, archived: z.boolean() }),
   }, (f) => run(async (fs) => writeResult({ ...await updateBoard((await board(fs, f.board)).id, me, { archived: f.archived }), archived: f.archived })));
 }

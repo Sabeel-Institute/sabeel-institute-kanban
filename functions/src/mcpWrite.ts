@@ -1,4 +1,4 @@
-import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
+import type { McpServer } from '@modelcontextprotocol/server';
 import type { Firestore } from 'firebase/firestore';
 import { z } from 'zod';
 import { fromAgentMarkdown, type BoardDoc, type Role, type UserStatus } from '@sabeel/shared';

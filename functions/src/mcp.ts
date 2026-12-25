@@ -33,8 +33,8 @@ import {
   type Firestore,
   type QueryDocumentSnapshot,
 } from 'firebase/firestore';
-import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import { StreamableHTTPServerTransport } from '@modelcontextprotocol/sdk/server/streamableHttp.js';
+import * as library from '@modelcontextprotocol/server';
+import type { McpServer, ServerCapabilities } from '@modelcontextprotocol/server';
 import { z } from 'zod';
 import {
   FIREBASE_WEB_CONFIG,
@@ -60,6 +60,7 @@ import { registerCardWrites } from './mcpCardTools';
 import { registerAttachmentTools } from './mcpAttachmentTools';
 import { mcpAccount } from './mcpAccess';
 import { signIn } from './mcpSignIn';
+import { answerInItsVersion } from './mcpVersions';
 
 const compact = (value: unknown) => JSON.stringify(value);
 
@@ -315,11 +316,12 @@ function nameFor(value: unknown, board: Board, people: Map<string, { name: strin
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 const names = z.union([z.string(), z.array(z.string())]).transform((v) => (Array.isArray(v) ? v : [v]));
 
-function buildServer(me: Me, uploadBase: string): McpServer {
+function buildServer(me: Me, uploadBase: string, capabilities?: ServerCapabilities): McpServer {
   const today = todayInOrgTz();
-  const server = new McpServer(
+  const server = new library.McpServer(
     { name: 'sabeel-kanban', version: '4.0.0' },
     {
+      capabilities,
       instructions: [
         `You are acting as ${me.name} (@${me.handle})${me.admin ? ', an admin (every board is visible)' : ''} in Sabeel Institute's kanban, with exactly their access. "Me", "my" and "I" mean them. Today is ${today} in Houston.`,
         'Four composable queries share one vocabulary: board (names or ids), person ("me", a handle, a name, or "none"), from/to dates (YYYY-MM-DD, inclusive), ids, limit/cursor. Every result carries ids and urls to chain into the next call; give people the urls.',
@@ -349,7 +351,7 @@ function buildServer(me: Me, uploadBase: string): McpServer {
     {
       description:
         "Cards, across all the boards the person sees or the ones named, with the app's Search filters and more, in one call. Three modes: list (default), count (group_by: returns counts, no rows), and depth (include: comments, history, subtasks, description, attachments for each card listed). Use ids to read particular cards. Never loop over boards or cards; filter.",
-      inputSchema: {
+      inputSchema: z.object({
         text: z.string().optional().describe('Words in the title or description (substring, any case)'),
         person: z.string().optional().describe('Assignee: "me", a handle, a name, or "none" for unassigned'),
         labels: names.optional().describe('Label names; ANY of them'),
@@ -377,7 +379,7 @@ function buildServer(me: Me, uploadBase: string): McpServer {
           .optional(),
         limit: z.number().int().min(1).max(200).optional().describe('Default 50'),
         cursor: z.string().optional().describe('next_cursor from the last page'),
-      },
+      }),
     },
     (f) =>
       run(async (fs) => {
@@ -486,7 +488,7 @@ function buildServer(me: Me, uploadBase: string): McpServer {
     {
       description:
         "Find boards or templates by name. Results include the template flag, the colour of its stripe in the Boards list, id and url. Request columns, lanes, members (with owners), details (field definitions and values), labels, card counts or notes (the board's shared page of links and how-tos, with the version write_board_notes needs) as needed. Admins can see every board.",
-      inputSchema: {
+      inputSchema: z.object({
         name: z.string().optional().describe('Part of a board name'),
         board: names.optional().describe('Board names or ids'),
         membership: z.enum(['any', 'member', 'owner']).optional().describe('Default any'),
@@ -495,7 +497,7 @@ function buildServer(me: Me, uploadBase: string): McpServer {
         include: z
           .object({ columns: z.boolean().optional(), lanes: z.boolean().optional(), members: z.boolean().optional(), details: z.boolean().optional(), labels: z.boolean().optional(), counts: z.boolean().optional(), notes: z.boolean().optional() })
           .optional(),
-      },
+      }),
     },
     (f) =>
       run(async (fs) => {
@@ -583,7 +585,7 @@ function buildServer(me: Me, uploadBase: string): McpServer {
     {
       description:
         "What happened, newest first: cards' history (created, moved, assigned, due date, lane, labels, archived, files…), comments, and boards' own history (renamed, members, columns, lanes…), on the boards named or all the person sees. Filter by card, who did it, type, dates (default the last 7 days) and into which column or lane a card moved.",
-      inputSchema: {
+      inputSchema: z.object({
         board: names.optional(),
         card: z.string().optional().describe('One card id'),
         person: z.string().optional().describe('Who did it: "me", a handle or a name'),
@@ -595,7 +597,7 @@ function buildServer(me: Me, uploadBase: string): McpServer {
         board_history: z.boolean().optional().describe("Include boards' own history (default true; false when card is given)"),
         limit: z.number().int().min(1).max(500).optional().describe('Default 100'),
         cursor: z.string().optional(),
-      },
+      }),
     },
     (f) =>
       run(async (fs) => {
@@ -676,14 +678,14 @@ function buildServer(me: Me, uploadBase: string): McpServer {
     'query_alerts',
     {
       description: "The person's alerts (their inbox), newest first: @mentions, comments and changes on cards they follow, assignments, arrivals in columns or lanes they watch. Unread ones are what is waiting on them. Each has the card's id and url to chain into query_cards {ids, include}.",
-      inputSchema: {
+      inputSchema: z.object({
         unread: z.boolean().optional().describe('Only unread (default true); false for all'),
         types: z.array(z.string()).optional().describe('e.g. mention, comment, assigned, cardChanged, columnArrival'),
         from: day.optional(),
         to: day.optional(),
         limit: z.number().int().min(1).max(100).optional().describe('Default 30'),
         cursor: z.string().optional(),
-      },
+      }),
     },
     (f) =>
       run(async (fs) => {
@@ -762,20 +764,14 @@ export const mcp = onRequest({ invoker: 'public', cors: true, memory: '512MiB', 
         admin: access.role === 'admin',
         ...access,
       };
-      // Stateless: a server and a transport per request, nothing kept between.
       // The Functions emulator strips the /project/region/function prefix from
       // the URL it gives the handler. Restore it for direct HTTP transfers.
       const uploadBase = process.env.FUNCTIONS_EMULATOR === 'true'
         ? `${req.protocol}://${req.get('host')}/${process.env.GCLOUD_PROJECT}/us-central1/mcpAttachmentUpload`
         : appUrl;
-      const server = buildServer(me, uploadBase);
-      const transport = new StreamableHTTPServerTransport({ sessionIdGenerator: undefined, enableJsonResponse: true });
-      res.on('close', () => {
-        void transport.close();
-        void server.close();
-      });
-      await server.connect(transport);
-      await transport.handleRequest(req, res, req.body);
+      const request = new globalThis.Request(`${appUrl}/mcp`, { method: 'POST', headers: req.headers as Record<string, string> });
+      const said = await answerInItsVersion(library, (capabilities) => buildServer(me, uploadBase, capabilities), request, req.body);
+      res.status(said.status).setHeaders(said.headers).end(await said.text());
       return;
     }
     res.status(404).json({ error: 'not_found' });

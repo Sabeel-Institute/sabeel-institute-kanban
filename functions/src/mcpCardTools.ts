@@ -338,7 +338,7 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
 
   server.registerTool('set_cards_archived', {
     description: 'Archive or restore one or more cards from one board. Send archived:true to archive and archived:false to restore.',
-    inputSchema: { card_ids: ids, archived: z.boolean() },
+    inputSchema: z.object({ card_ids: ids, archived: z.boolean() }),
   }, (f) => run(async (fs) => {
     const initial = await readCard(fs, f.card_ids[0]);
     const all = await boardCards(fs, initial.boardId);
@@ -380,7 +380,7 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
 
   server.registerTool('comment', {
     description: 'Post a comment, or edit your own comment by passing comment_id. @mentions work as in the app: @handle, or @all for everyone on the board.',
-    inputSchema: { card_id: docId, text: word.max(COMMENT_BODY_MAX).describe(RICH_TEXT_HELP), comment_id: docId.optional() },
+    inputSchema: z.object({ card_id: docId, text: word.max(COMMENT_BODY_MAX).describe(RICH_TEXT_HELP), comment_id: docId.optional() }),
   }, (f) => run(async (fs) => {
     const asStored = (before = '') => {
       const converted = agentRichText(f.text, COMMENT_BODY_MAX, 'comment', before);
