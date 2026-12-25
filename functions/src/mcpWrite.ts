@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
-import type { Firestore } from 'firebase/firestore';
+import { getFirestore } from 'firebase-admin/firestore';
+import { runTransaction, type DocumentReference, type Firestore, type Transaction } from 'firebase/firestore';
 import { z } from 'zod';
 import { fromAgentMarkdown, type BoardDoc, type Role, type UserStatus } from '@sabeel/shared';
 
@@ -38,6 +39,23 @@ export const word = z.string().trim().min(1);
 export const docId = z.string().regex(/^[A-Za-z0-9_-]{1,128}$/, 'Use the id returned by Kanban');
 export function check(problem: string | null | undefined): void {
   if (problem) throw new Error(problem);
+}
+
+/**
+ * A transaction that makes `made` (and whatever else, with it), once. A commit
+ * can land and its answer be lost; the library cannot tell, and runs the
+ * transaction again. So the new document's id is chosen before it, never
+ * inside, and a second run that finds it made says what the first one said.
+ * Read past the rules, which refuse a read of a card that does not exist: the
+ * id is this call's own, and only whether it is there is used.
+ */
+export async function makeOnce<T>(fs: Firestore, made: DocumentReference, make: (tx: Transaction) => Promise<T>): Promise<T> {
+  let said: { value: T } | undefined;
+  return runTransaction(fs, async (tx) => {
+    if (said && (await getFirestore().doc(made.path).get()).exists) return said.value;
+    said = { value: await make(tx) };
+    return said.value;
+  });
 }
 
 /** Prefer an exact id. A name never picks one of several matches. */
