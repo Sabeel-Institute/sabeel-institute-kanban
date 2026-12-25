@@ -455,6 +455,17 @@ the team.
 
 ## Deploy log
 
+### 2026-12-25 — Backend: agents on the current MCP version
+
+- **An agent is answered in the newest version of the protocol it connects
+  with** (MCP 2026-07-28), without first being turned down. Agents already
+  connected stay connected, on the version they have.
+- **A card, a copy, a board or a comment an agent makes is made once**, also
+  when the database's answer to the save is lost on the way back.
+
+The `mcp` function only (#224, #225, `a866d92`, revision `mcp-00017-viv`;
+`mcp-00016-nod` before it).
+
 ### 2026-12-24 — Backend: an agent's sign-in, shared with the LMS
 
 - **An agent is no longer signed out when two of its calls renew at once**, or
