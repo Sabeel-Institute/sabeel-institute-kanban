@@ -795,7 +795,7 @@ or for Apple to finish processing (Faisal, 2026-11-19).
 For a migration, or a deploy that old clients and new rules would otherwise
 have to survive side by side. Fewer than fifty colleagues use the app
 sporadically, so a short, announced window costs less than machinery that
-keeps a busy service consistent through one (CLAUDE.md, "Scale decides the
+keeps a busy service consistent through one (DEVELOPING.md, "Scale decides the
 design"). Faisal announces it to the team first, with the time and how long.
 
 ```sh

@@ -23,8 +23,7 @@ ClickUp.
   signing and its renewal.
 - `docs/STORE-RELEASE.md` — Kanban on the App Store and Google Play: where it
   stands, its store answers, the review account, the submission checklist. The
-  decisions shared by every Sabeel app are in the `sabeel-app-stores` skill
-  (`Sabeel-Institute/brand`).
+  decisions shared by every Sabeel app are [ci-tools'](https://github.com/Sabeel-Institute/ci-tools/blob/main/docs/stores/decisions.md).
 - `docs/BRAND.md` — the authority for Sabeel Institute colors (the designer's
   Option 1 palette, shared with the time-tracker; supersedes the archived
   `docs/brand/sabeel-color-usage-guide.jpg`). Consult before any design decision.
@@ -33,10 +32,13 @@ ClickUp.
 - `docs/SECRETS.md` — which values are secret, where each one lives, and the
   vault that holds a copy of every file.
 - `docs/MIGRATION.md` — the ClickUp import, done once.
-- `docs/STACK-GOTCHAS.md` — a stub; the traps live in the `expo-firebase-stack`
-  skill, which is public and shared with the sibling project.
+- [ci-tools' guides](https://github.com/Sabeel-Institute/ci-tools/blob/main/docs/README.md) — the traps of this stack, one file per
+  topic, shared by the three apps.
 - `TODO.md` — console and account steps only Faisal can do.
-- `CLAUDE.md` — working rules for the agent.
+- `AGENTS.md` — the rules that always hold for an agent, and which guide to
+  read for which job: `docs/INVARIANTS.md`, `RICH-TEXT-AND-AGENTS.md`,
+  `INTERFACE.md`, `STATE-AND-DATA.md`, `DEVELOPING.md`, `VERIFYING.md` and
+  `CONVENTIONS.md`, all in `docs/`.
 
 ## Quick start
 

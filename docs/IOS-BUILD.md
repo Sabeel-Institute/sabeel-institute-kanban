@@ -544,7 +544,7 @@ gh run watch <run id> -R Sabeel-Institute/sabeel-institute-kanban
 or Actions → iOS → Run workflow, on the release tag.
 
 **A build is free to run at any time. An upload is a release** and needs
-Faisal's go-ahead like any other (`CLAUDE.md`, Conventions).
+Faisal's go-ahead like any other (`docs/CONVENTIONS.md`).
 
 ```mermaid
 flowchart TB

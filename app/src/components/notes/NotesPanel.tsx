@@ -35,7 +35,7 @@ export function NotesPanel({
   onClose,
 }: {
   boardId: string;
-  /** Three states (CLAUDE.md): "no notes" is never drawn for "could not find out". */
+  /** Three states (docs/STATE-AND-DATA.md): "no notes" is never drawn for "could not find out". */
   notes: LiveState<BoardNotes>;
   latest: NotesVersion | null | undefined;
   members: Members;

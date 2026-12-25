@@ -181,7 +181,7 @@ export function Sheet({
             one tap: the guard is `a TextInput is focused AND a keyboard may be
             open`, and the second half is `_keyboardMetrics != null`, cleared by
             `keyboardDidHide` — an event this app does not reliably get under
-            edge-to-edge (see the `expo-firebase-stack` skill). The keyboard
+            edge-to-edge (see ci-tools' docs/stack/touch-and-keyboard.md). The keyboard
             goes away, the field keeps focus, and the ScrollView goes on eating
             taps with nothing on screen to explain why.
 

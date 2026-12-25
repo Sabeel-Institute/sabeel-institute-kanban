@@ -3,6 +3,11 @@
 **Names and locations only. No value from this table is ever written down here,
 pasted into chat, or committed.**
 
+**This repository is public** (confirmed 2026-07-29). Everything committed here,
+every doc, comment and commit message included, is world-readable, and so is
+the entire history: removing something later does not unpublish it. Recording
+that a production count was *verified* is fine; recording the count is not.
+
 ## The distinction that matters
 
 Not everything here is a secret, and treating them alike leads to the wrong

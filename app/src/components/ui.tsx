@@ -1081,7 +1081,7 @@ const styles = StyleSheet.create({
   filterChip: {
     // The INK is 36 so a row of chips stays compact; the TARGET is 44 via the
     // hitSlop where these are rendered — the app's standard since v0.1.22, and
-    // the pattern CLAUDE.md prescribes: finger-sized target, small ink.
+    // the pattern docs/INTERFACE.md prescribes: finger-sized target, small ink.
     minHeight: 36,
     justifyContent: 'center',
     paddingHorizontal: space.md,

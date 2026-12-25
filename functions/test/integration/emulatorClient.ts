@@ -96,7 +96,7 @@ export async function shutdown() {
  * That `check` holds for `ms`, sampled: an ABSENCE, or a figure a trigger
  * would change, held a while after the write rather than read once. The
  * emulator runs triggers in parallel, so one trigger's line landing proves
- * nothing about an earlier write's trigger having finished (CLAUDE.md, "A
+ * nothing about an earlier write's trigger having finished (docs/STATE-AND-DATA.md, "A
  * server write that makes many cards at once"). Shared here so a new test
  * finds it; it began as a local helper of the clone tests, and the next test
  * that needed it waited on trigger order instead.

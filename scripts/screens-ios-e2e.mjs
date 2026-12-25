@@ -9,7 +9,7 @@
  * WHY THIS EXISTS, and why it is not just screens-e2e with a different driver:
  * `screens-e2e.mjs` covers web, and a green web run says nothing about a native
  * layout. But the sharper gap is that **nothing checked iOS accessibility labels
- * at all**. `CLAUDE.md` requires every icon-only control to carry an
+ * at all**. `docs/INTERFACE.md` requires every icon-only control to carry an
  * `accessibilityLabel` naming the word it replaces, and on iOS that rule was
  * enforced by nobody.
  *
@@ -102,7 +102,7 @@ const SCREENS = [
     assert: ['Boards', 'New board'],
   },
   {
-    // `Back` is asserted by NAME because CLAUDE.md requires the header control
+    // `Back` is asserted by NAME because docs/INTERFACE.md requires the header control
     // to be the arrow-back icon labelled exactly "Back". If someone ships the
     // word, or drops the label, this is what notices.
     name: '03-board',

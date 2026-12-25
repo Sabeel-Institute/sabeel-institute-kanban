@@ -194,7 +194,7 @@ export const EMULATOR_STORAGE_BUCKET = `${EMULATOR_PROJECT_ID}.firebasestorage.a
 
 /**
  * The **WEB** OAuth client id, from `google-services.json` (`client_type: 3`).
- * Public, not a secret — see CLAUDE.md, "Client-side non-secrets".
+ * Public, not a secret — see docs/SECRETS.md, "Public by design".
  *
  * Two surfaces must agree on this exact string or sign-in breaks in ways that do
  * not name it:
