@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { addDoc, collection, doc, getDocFromServer, setDoc, type Firestore } from 'firebase/firestore';
+import { collection, doc, getDocFromServer, setDoc, type Firestore } from 'firebase/firestore';
 import { z } from 'zod';
 import {
   addField, BOARD_COLORS, BOARD_NOTES_MAX, canEditBoardLabels, NOTES_DOC_ID, canManageBoard, columnsPatch, LABEL_COLORS,
@@ -10,7 +10,7 @@ import {
 } from '@sabeel/shared';
 import { cloneBoardFor } from './boards';
 import { agentEdit } from './agentActivity';
-import { agentRichText, boardLink, check, itemNamed, named, ordered, RICH_TEXT_HELP, word, writeResult, type McpActor, type WriteTools } from './mcpWrite';
+import { agentRichText, boardLink, check, itemNamed, makeOnce, named, ordered, RICH_TEXT_HELP, word, writeResult, type McpActor, type WriteTools } from './mcpWrite';
 
 const rename = z.object({ from: word, to: word }).strict();
 const order = word.array().min(1);
@@ -226,8 +226,9 @@ export function registerBoardWrites({ server, run, me, board }: WriteTools) {
     const data = newBoard({
       name, createdBy: me.uid, createdByProfile: { displayName: me.name, email: me.email }, now,
     });
-    const saved = await addDoc(collection(fs, 'boards'), { ...data, agentAt: now });
-    return writeResult({ id: saved.id, name, url: boardLink(saved.id) });
+    const made = doc(collection(fs, 'boards'));
+    await makeOnce(fs, made, async (tx) => void tx.set(made, { ...data, agentAt: now }));
+    return writeResult({ id: made.id, name, url: boardLink(made.id) });
   }));
 
   server.registerTool('clone_board', {

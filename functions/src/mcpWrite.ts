@@ -46,7 +46,7 @@ export function check(problem: string | null | undefined): void {
  * can land and its answer be lost; the library cannot tell, and runs the
  * transaction again. So the new document's id is chosen before it, never
  * inside, and a second run that finds it made says what the first one said.
- * Read past the rules, which refuse a read of a card that does not exist: the
+ * Read past the rules, which refuse a read of what does not exist: the
  * id is this call's own, and only whether it is there is used.
  */
 export async function makeOnce<T>(fs: Firestore, made: DocumentReference, make: (tx: Transaction) => Promise<T>): Promise<T> {
