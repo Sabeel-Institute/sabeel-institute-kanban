@@ -6,6 +6,8 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { describe, it, beforeAll, afterAll, expect } from 'vitest';
 import { FieldValue, Timestamp } from 'firebase-admin/firestore';
+import { Client as CurrentClient, StreamableHTTPClientTransport as CurrentTransport } from '@modelcontextprotocol/client';
+// The library agents connected with before the current version: a genuine old client.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
 import { adminDb, callFunction, functionsOrigin, idTokenFor, makeUser, shutdown, stays, waitFor } from './emulatorClient';
@@ -709,5 +711,134 @@ describe('board notes, and rich text in the app’s own form', () => {
     expect(comment.body).toBe('**Note**\nDone by **Friday**, @mcpother');
     expect(comment.mentionUids).toEqual([OTHER]);
     await client.close();
+  });
+});
+
+const CURRENT = '2026-07-28';
+
+/** What an agent puts on the wire, one message or a batch, and the answer as it came. */
+async function send(accessToken: string, message: unknown, headers: Record<string, string> = {}) {
+  const r = await fetch(base(), {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json, text/event-stream', Authorization: `Bearer ${accessToken}`, ...headers },
+    body: JSON.stringify(message),
+    signal: AbortSignal.timeout(20_000),
+  });
+  const said = await r.text();
+  return { status: r.status, type: r.headers.get('content-type'), body: said.startsWith('{') ? (JSON.parse(said) as Record<string, unknown>) : said };
+}
+/** One request as `version` has it: none, for the agents that name none. */
+const request = (accessToken: string, version: string | undefined, method: string, params: Record<string, unknown> = {}) => {
+  const envelope = { 'io.modelcontextprotocol/protocolVersion': CURRENT, 'io.modelcontextprotocol/clientCapabilities': {} };
+  return send(
+    accessToken,
+    { jsonrpc: '2.0', id: 1, method, params: version === CURRENT ? { ...params, _meta: envelope } : params },
+    {
+      ...(version && { 'MCP-Protocol-Version': version }),
+      ...(version === CURRENT && { 'Mcp-Method': method, ...(params.name ? { 'Mcp-Name': params.name as string } : {}) }),
+    },
+  );
+};
+
+describe('agents on every version of the protocol', () => {
+  /*
+   * An agent settles on a version when it connects and may keep it for months,
+   * so each one people have connected with is asked for here as it asks: plain
+   * JSON back, and a call in the middle of a conversation answered by a server
+   * that never saw it begin.
+   */
+  it.each(['2025-11-25', '2025-06-18', '2025-03-26', undefined])('one that connected on %s goes on as before, in the middle of a conversation too', async (version) => {
+    const { access_token } = await signIn(ME);
+    const json = { status: 200, type: 'application/json' };
+
+    const midway = await request(access_token, version, 'tools/call', { name: 'query_boards', arguments: { board: 'Agent Board' } });
+    expect(midway).toMatchObject({ ...json, body: { result: { content: [{ type: 'text', text: expect.stringContaining('Agent Board') }] } } });
+
+    const protocolVersion = version ?? '2025-03-26';
+    const begun = await request(access_token, undefined, 'initialize', { protocolVersion, capabilities: {}, clientInfo: { name: 'test', version: '1' } });
+    expect(begun).toMatchObject({ ...json, body: { result: { protocolVersion, serverInfo: { name: 'sabeel-kanban' }, instructions: expect.stringContaining('Mona (@mcpme)') } } });
+
+    const listed = await request(access_token, version, 'tools/list');
+    expect(listed).toMatchObject({ ...json, body: { result: { tools: expect.arrayContaining([expect.objectContaining({ name: 'add_card' })]) } } });
+  });
+
+  it('one that names a newer version while connecting the old way is let in', async () => {
+    const { access_token } = await signIn(ME);
+    const connect = { jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-11-25', capabilities: {}, clientInfo: { name: 'test', version: '1' } } };
+    const begun = await send(access_token, connect, { 'MCP-Protocol-Version': CURRENT });
+    expect(begun).toMatchObject({ status: 200, type: 'application/json', body: { result: { protocolVersion: '2025-11-25' } } });
+  });
+
+  it('one on the current version reads and writes in it from the first request, and may not hold a connection open', async () => {
+    const { access_token } = await signIn(ME);
+    const refused: number[] = [];
+    const client = new CurrentClient({ name: 'test', version: '1' }, { versionNegotiation: { mode: 'auto' } });
+    await client.connect(
+      new CurrentTransport(new URL(base()), {
+        requestInit: { headers: { Authorization: `Bearer ${access_token}` } },
+        fetch: async (url, init) => {
+          const r = await fetch(url, init);
+          if (!r.ok) refused.push(r.status);
+          return r;
+        },
+      }),
+    );
+    expect(client.getNegotiatedProtocolVersion()).toBe(CURRENT);
+    expect(client.getInstructions()).toContain('Mona (@mcpme)');
+    expect((await client.listTools()).tools.map((t) => t.name)).toContain('add_card');
+    const { added } = parsed(await client.callTool({ name: 'add_card', arguments: { board: 'Agent Board', column: 'To Do', title: 'By an agent on the current version' } }));
+    expect((await adminDb().doc(`cards/${added}`).get()).data()).toMatchObject({ title: 'By an agent on the current version', createdBy: ME });
+    expect(refused).toEqual([]);
+
+    // A subscription is a request that never ends: an instance kept running, and paid for, for messages never sent.
+    expect(client.getServerCapabilities()?.tools?.listChanged).toBe(false);
+    await expect(client.listen({ toolsListChanged: true })).rejects.toThrow('limit reached');
+    await client.close();
+  });
+
+  it('several at once, old and new, each act as their own person only, and each write is made once', async () => {
+    const people = await Promise.all(
+      [{ uid: ME, says: 'Mona (@mcpme)' }, { uid: OTHER, says: 'Otto (@mcpother)' }].map(async (p) => ({ ...p, access_token: (await signIn(p.uid)).access_token })),
+    );
+    const asked = ['2025-11-25', CURRENT].flatMap((version) => people.map((person) => ({ version, person, card: `mcp_once_${person.uid}_${version}` })));
+    await Promise.all(asked.map(({ card }) => seedCard(card, { title: card })));
+    await Promise.all(
+      asked.map(async ({ version, person, card }) => {
+        const [greeting, made] = await Promise.all([
+          version === CURRENT
+            ? request(person.access_token, version, 'server/discover')
+            : request(person.access_token, undefined, 'initialize', { protocolVersion: version, capabilities: {}, clientInfo: { name: 'test', version: '1' } }),
+          request(person.access_token, version, 'tools/call', { name: 'comment', arguments: { card_id: card, text: `On ${card}` } }),
+        ]);
+        expect(greeting.body).toMatchObject({ result: { instructions: expect.stringContaining(person.says) } });
+        expect(made.body).toMatchObject({ result: { content: [{ text: expect.stringContaining('commented') }] } });
+        const comments = (await adminDb().collection(`cards/${card}/comments`).get()).docs.map((d) => d.data());
+        expect(comments).toEqual([expect.objectContaining({ body: `On ${card}`, authorUid: person.uid })]);
+      }),
+    );
+  });
+
+  it('a request that contradicts itself is answered at once, not waited on', async () => {
+    const { access_token } = await signIn(ME);
+    const call = { jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name: 'query_boards', arguments: {} } };
+    const cancelsItself = await send(access_token, [call, { jsonrpc: '2.0', method: 'notifications/cancelled', params: { requestId: 1 } }]);
+    expect(cancelsItself).toMatchObject({ status: 200, body: { id: 1, result: { content: [{ type: 'text' }] } } });
+    const twoVersions = await send(access_token, call, { 'MCP-Protocol-Version': CURRENT });
+    expect(twoVersions).toMatchObject({ status: 400, body: { error: { code: -32602 } } });
+  });
+
+  /*
+   * ChatGPT shows a workspace the tools as its administrator last accepted
+   * them, so a changed name, input or description waits for them to refresh
+   * it. Changing one is a decision: rerun this test with `-u` and say so in the
+   * pull request.
+   */
+  it('the tools are the ones people’s agents already hold', async () => {
+    const { access_token } = await signIn(ME);
+    const { body } = await request(access_token, '2025-11-25', 'tools/list');
+    const { tools } = (body as { result: { tools: Record<string, unknown>[] } }).result;
+    // Without the dialect the library names in each, which says nothing about a tool.
+    const held = tools.map(({ inputSchema, ...tool }) => ({ ...tool, inputSchema: { ...(inputSchema as object), $schema: undefined } }));
+    await expect(`${JSON.stringify(held, null, 2)}\n`).toMatchFileSnapshot('mcpTools.json');
   });
 });

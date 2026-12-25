@@ -17,7 +17,7 @@
   },
   "dependencies": {
     "@google-cloud/functions-framework": "^3.5.1",
-    "@modelcontextprotocol/sdk": "^1.32.2",
+    "@modelcontextprotocol/server": "^2.6.0",
     "@sentry/node": "^11.26.0",
     "firebase-admin": "^14.6.0",
     "firebase-functions": "^7.4.0",
@@ -26,6 +26,8 @@
   },
   "devDependencies": {
     "@firebase/rules-unit-testing": "^6.0.0",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/sdk": "^1.32.3",
     "esbuild": "^0.28.2",
     "firebase": "^13.5.0",
     "typescript": "~6.0.3",

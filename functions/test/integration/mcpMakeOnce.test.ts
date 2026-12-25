@@ -3,8 +3,8 @@
  *
  * A commit can land and its answer be lost on the way back. The Firestore
  * library cannot tell that from one that failed, so it runs the transaction
- * again (`TransactionRunner` in the SDK); the card's id used to be chosen
- * inside it, so the second run made a second card. The emulator never loses an
+ * again (`TransactionRunner` in the SDK); an id chosen inside it is a new one
+ * each time, and the second run makes a second card. The emulator never loses an
  * answer, so `runTransaction` here does it: the first run commits, the
  * triggers get their turn at what it made, and the function is run again.
  */
@@ -13,6 +13,7 @@ import type { Firestore, Transaction } from 'firebase/firestore';
 import { initializeTestEnvironment, type RulesTestEnvironment } from '@firebase/rules-unit-testing';
 import { readFileSync } from 'node:fs';
 import { newBoard } from '@sabeel/shared';
+import { registerBoardWrites } from '../../src/mcpBoardTools';
 import { registerCardWrites } from '../../src/mcpCardTools';
 import type { McpActor, ToolResult, WriteTools } from '../../src/mcpWrite';
 import { adminDb, makeUser, shutdown, stays, waitFor } from './emulatorClient';
@@ -53,12 +54,14 @@ beforeAll(async () => {
     newBoard({ name: 'Make once', createdBy: uid, createdByProfile: { displayName: me.name, email: me.email }, now: Date.now() }),
   );
   boardId = board.id;
-  registerCardWrites({
+  const writes: WriteTools = {
     server: { registerTool: (name: string, _: unknown, handler: (typeof tools)[string]) => void (tools[name] = handler) } as unknown as WriteTools['server'],
     me,
     board: async () => ({ id: boardId, ...(await board.get()).data() }) as Awaited<ReturnType<WriteTools['board']>>,
     run: (fn) => fn(fs),
-  }, 'http://unused');
+  };
+  registerCardWrites(writes, 'http://unused');
+  registerBoardWrites(writes);
 });
 afterAll(async () => {
   await env.cleanup();
@@ -90,6 +93,12 @@ describe('a commit whose answer was lost', () => {
     const all = await cards('Only one');
     expect(all).toHaveLength(2);
     expect(said.cards.map((c: { id: string }) => c.id)).toEqual(all.map((c) => c.id).filter((id) => id !== first.id));
+  });
+
+  it('leaves one board, and answers with it', async () => {
+    const said = await call('create_board', { name: 'Only one board' });
+    const boards = (await adminDb().collection('boards').where('name', '==', 'Only one board').get()).docs;
+    expect(boards.map((b) => b.id)).toEqual([said.id]);
   });
 
   it('leaves one comment, and answers with it', async () => {

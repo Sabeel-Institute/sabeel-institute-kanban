@@ -1,0 +1,1264 @@
+[
+  {
+    "name": "query_cards",
+    "description": "Cards, across all the boards the person sees or the ones named, with the app's Search filters and more, in one call. Three modes: list (default), count (group_by: returns counts, no rows), and depth (include: comments, history, subtasks, description, attachments for each card listed). Use ids to read particular cards. Never loop over boards or cards; filter.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "text": {
+          "description": "Words in the title or description (substring, any case)",
+          "type": "string"
+        },
+        "person": {
+          "description": "Assignee: \"me\", a handle, a name, or \"none\" for unassigned",
+          "type": "string"
+        },
+        "labels": {
+          "description": "Label names; ANY of them",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "priorities": {
+          "description": "ANY of these",
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "urgent",
+              "high",
+              "medium",
+              "low",
+              "none"
+            ]
+          }
+        },
+        "due": {
+          "description": "soon is the coming week; a finished card is never overdue",
+          "type": "string",
+          "enum": [
+            "overdue",
+            "today",
+            "soon",
+            "none"
+          ]
+        },
+        "due_from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "due_to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "active_from": {
+          "description": "Last activity (edit, comment or file) on or after",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "active_to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "created_from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "created_to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "board": {
+          "description": "Board names or ids (a unique part of a name will do)",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "column": {
+          "type": "string"
+        },
+        "lane": {
+          "type": "string"
+        },
+        "finished": {
+          "description": "Cards in a lane board's finished column; default include",
+          "type": "string",
+          "enum": [
+            "include",
+            "exclude",
+            "only"
+          ]
+        },
+        "archived": {
+          "description": "The archive instead of live cards",
+          "type": "boolean"
+        },
+        "parent": {
+          "description": "Only subtasks of this card id",
+          "type": "string"
+        },
+        "ids": {
+          "description": "These cards (live or archived)",
+          "maxItems": 50,
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "sort": {
+          "description": "best: title matches first with text, else newest activity",
+          "type": "string",
+          "enum": [
+            "best",
+            "newest",
+            "oldest",
+            "due",
+            "created"
+          ]
+        },
+        "group_by": {
+          "description": "Count instead of list: by person, board, column, lane, label, due, priority, finished",
+          "maxItems": 3,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "enum": [
+              "person",
+              "board",
+              "column",
+              "lane",
+              "label",
+              "due",
+              "priority",
+              "finished"
+            ]
+          }
+        },
+        "include": {
+          "type": "object",
+          "properties": {
+            "description": {
+              "type": "boolean"
+            },
+            "comments": {
+              "description": "The latest n comments",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50
+            },
+            "history": {
+              "description": "The latest n history lines",
+              "type": "integer",
+              "minimum": 0,
+              "maximum": 50
+            },
+            "subtasks": {
+              "type": "boolean"
+            },
+            "attachments": {
+              "type": "boolean"
+            }
+          }
+        },
+        "limit": {
+          "description": "Default 50",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 200
+        },
+        "cursor": {
+          "description": "next_cursor from the last page",
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "query_boards",
+    "description": "Find boards or templates by name. Results include the template flag, the colour of its stripe in the Boards list, id and url. Request columns, lanes, members (with owners), details (field definitions and values), labels, card counts or notes (the board's shared page of links and how-tos, with the version write_board_notes needs) as needed. Admins can see every board.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "description": "Part of a board name",
+          "type": "string"
+        },
+        "board": {
+          "description": "Board names or ids",
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "membership": {
+          "description": "Default any",
+          "type": "string",
+          "enum": [
+            "any",
+            "member",
+            "owner"
+          ]
+        },
+        "lanes": {
+          "description": "Only boards with (true) or without (false) lanes",
+          "type": "boolean"
+        },
+        "archived": {
+          "description": "Archived boards instead",
+          "type": "boolean"
+        },
+        "include": {
+          "type": "object",
+          "properties": {
+            "columns": {
+              "type": "boolean"
+            },
+            "lanes": {
+              "type": "boolean"
+            },
+            "members": {
+              "type": "boolean"
+            },
+            "details": {
+              "type": "boolean"
+            },
+            "labels": {
+              "type": "boolean"
+            },
+            "counts": {
+              "type": "boolean"
+            },
+            "notes": {
+              "type": "boolean"
+            }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "query_activity",
+    "description": "What happened, newest first: cards' history (created, moved, assigned, due date, lane, labels, archived, files…), comments, and boards' own history (renamed, members, columns, lanes…), on the boards named or all the person sees. Filter by card, who did it, type, dates (default the last 7 days) and into which column or lane a card moved.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          ]
+        },
+        "card": {
+          "description": "One card id",
+          "type": "string"
+        },
+        "person": {
+          "description": "Who did it: \"me\", a handle or a name",
+          "type": "string"
+        },
+        "types": {
+          "description": "e.g. created, moved, assigned, due, lane, archived, comment; board ones too (renamed, memberAdded…)",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "into": {
+          "description": "Only moves into this column or lane name",
+          "type": "string"
+        },
+        "from": {
+          "description": "Default 7 days ago",
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "comments": {
+          "description": "Include comments as lines (default true)",
+          "type": "boolean"
+        },
+        "board_history": {
+          "description": "Include boards' own history (default true; false when card is given)",
+          "type": "boolean"
+        },
+        "limit": {
+          "description": "Default 100",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 500
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "query_alerts",
+    "description": "The person's alerts (their inbox), newest first: @mentions, comments and changes on cards they follow, assignments, arrivals in columns or lanes they watch. Unread ones are what is waiting on them. Each has the card's id and url to chain into query_cards {ids, include}.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "unread": {
+          "description": "Only unread (default true); false for all",
+          "type": "boolean"
+        },
+        "types": {
+          "description": "e.g. mention, comment, assigned, cardChanged, columnArrival",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "from": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "to": {
+          "type": "string",
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "limit": {
+          "description": "Default 30",
+          "type": "integer",
+          "minimum": 1,
+          "maximum": 100
+        },
+        "cursor": {
+          "type": "string"
+        }
+      }
+    }
+  },
+  {
+    "name": "create_board",
+    "description": "Create a blank board with the app’s default columns. Use clone_board when the person wants to start from an existing board or template. Returns the new board’s id and link.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "clone_board",
+    "description": "Start a new board from an active board or template. Available to organizers and admins. The signed-in person is the only initial board member and owner. Institute admins can see every board. Copies columns, lanes, the board colour, the board notes (without their history), board detail fields with blank values, and unarchived cards and their subtasks. Card assignees and due dates start empty. Subscriptions default to off. Use update_board with the new board id to fill detail values or add members when requested.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Source board or template name or id"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "description": "Name for the new board"
+        },
+        "subscribe": {
+          "description": "Subscribe yourself to every cloned card. Default false.",
+          "type": "boolean"
+        },
+        "clone_id": {
+          "description": "Reuse a previously supplied id if retrying a clone. Usually omit.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9]{20}$"
+        }
+      },
+      "required": [
+        "board",
+        "name"
+      ]
+    }
+  },
+  {
+    "name": "update_board",
+    "description": "Change any supplied board settings in one call. Omit the rest. Example: {\"board\":\"Course\",\"details\":{\"Start date\":\"2026-12-01\",\"End date\":null},\"members\":{\"add\":[\"Priya Patel\"]}}.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1
+        },
+        "template": {
+          "type": "boolean"
+        },
+        "color": {
+          "description": "The stripe on the board in the Boards list, nowhere else. Null takes it off.",
+          "anyOf": [
+            {
+              "type": "string",
+              "enum": [
+                "raspberry",
+                "green",
+                "blue",
+                "violet",
+                "orange",
+                "red",
+                "gold",
+                "taupe"
+              ]
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "columns": {
+          "type": "object",
+          "properties": {
+            "add": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "rename": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "order": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "All names or ids, in their desired order"
+            }
+          },
+          "additionalProperties": false
+        },
+        "lanes": {
+          "type": "object",
+          "properties": {
+            "add": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "rename": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "order": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              },
+              "description": "All names or ids, in their desired order"
+            },
+            "enabled": {
+              "type": "boolean"
+            },
+            "finished_column": {
+              "type": "string",
+              "minLength": 1
+            }
+          },
+          "additionalProperties": false
+        },
+        "detail_fields": {
+          "type": "object",
+          "properties": {
+            "add": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "type": {
+                    "type": "string",
+                    "enum": [
+                      "text",
+                      "number",
+                      "date",
+                      "link",
+                      "start",
+                      "end"
+                    ]
+                  }
+                },
+                "required": [
+                  "type"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "rename": {
+              "maxItems": 20,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "to": {
+                    "type": "string",
+                    "minLength": 1
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "order": {
+              "minItems": 1,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "details": {
+          "type": "object",
+          "propertyNames": {
+            "type": "string",
+            "minLength": 1
+          },
+          "additionalProperties": {
+            "type": [
+              "string",
+              "null"
+            ]
+          },
+          "description": "Keys are field names or ids. Null clears a value."
+        },
+        "members": {
+          "type": "object",
+          "properties": {
+            "add": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "make_owner": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "labels": {
+          "type": "object",
+          "properties": {
+            "add": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "color": {
+                    "type": "string",
+                    "enum": [
+                      "#83114F",
+                      "#C6A15B",
+                      "#4E7A43",
+                      "#A58D7A",
+                      "#A32218",
+                      "#C2611F",
+                      "#3E6B8A",
+                      "#6B4C8A"
+                    ]
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            },
+            "edit": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "object",
+                "properties": {
+                  "label": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1
+                  },
+                  "color": {
+                    "type": "string",
+                    "enum": [
+                      "#83114F",
+                      "#C6A15B",
+                      "#4E7A43",
+                      "#A58D7A",
+                      "#A32218",
+                      "#C2611F",
+                      "#3E6B8A",
+                      "#6B4C8A"
+                    ]
+                  }
+                },
+                "required": [
+                  "label"
+                ],
+                "additionalProperties": false
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "board": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "board"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "write_board_notes",
+    "description": "Replace a board's notes, its shared page of links, forms and how-tos beside the columns, with new text. Read them first (query_boards include notes) and send back the whole page with the version you read, 0 for a board with none. If someone saved since, this is refused: read again, merge, and send the new version. Anyone on the board may write the notes; every save is in their history.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "minLength": 1
+        },
+        "text": {
+          "type": "string",
+          "maxLength": 50000,
+          "description": "Rich text, in the app's markdown: **bold**, *italic*, [words](https://address) for a link, a line starting \"- \" for a bullet and \"1. \" for a numbered item, a blank line between paragraphs. Nothing else exists: no headings (a bold line serves), tables, code, quotes, images or nested lists. Headings, __bold__, _italic_ and checkboxes are converted; other markup is kept as plain words. A bare https:// address shows as a link. Write a literal * [ ] or \\ with a backslash before it. An empty text empties the notes."
+        },
+        "version": {
+          "type": "integer",
+          "minimum": 0,
+          "maximum": 9007199254740991,
+          "description": "The version read with query_boards"
+        }
+      },
+      "required": [
+        "board",
+        "text",
+        "version"
+      ]
+    }
+  },
+  {
+    "name": "list_addable_people",
+    "description": "Find people eligible to be added to this board, by display name. Give the returned id to update_board members.add when needed.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "minLength": 1
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1
+        }
+      },
+      "required": [
+        "board"
+      ]
+    }
+  },
+  {
+    "name": "set_board_archived",
+    "description": "Archive a board with archived:true or restore it with archived:false.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "board": {
+          "type": "string",
+          "minLength": 1
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "board",
+        "archived"
+      ]
+    }
+  },
+  {
+    "name": "add_card",
+    "description": "Create a card with any known details in one call. On a board with lanes, choose a lane or send null for No lane. Use parent_id to create a subtask.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "Rich text, in the app's markdown: **bold**, *italic*, [words](https://address) for a link, a line starting \"- \" for a bullet and \"1. \" for a numbered item, a blank line between paragraphs. Nothing else exists: no headings (a bold line serves), tables, code, quotes, images or nested lists. Headings, __bold__, _italic_ and checkboxes are converted; other markup is kept as plain words. A bare https:// address shows as a link. Write a literal * [ ] or \\ with a backslash before it.",
+          "type": "string",
+          "maxLength": 20000
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "urgent"
+          ]
+        },
+        "due_date": {
+          "description": "YYYY-MM-DD, or null to clear",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "assignees": {
+          "description": "Board member names, handles or ids. [] clears assignees.",
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "attachments": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10485760
+              },
+              "content_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              }
+            },
+            "required": [
+              "name",
+              "size_bytes"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Files to attach. Returns an upload URL and token for each file; send the raw bytes with PUT."
+        },
+        "board": {
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "column": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lane": {
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "labels": {
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "parent_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "subscribe": {
+          "description": "Subscribe yourself to the new card. Default true for board members.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "board",
+        "title",
+        "column"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "update_card",
+    "description": "Edit one or more fields on a card. Example: {\"card_id\":\"…\",\"due_date\":\"2026-12-03\"}. Omit unchanged fields. Use card_ids for the same edit on several cards from one board.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "description": {
+          "description": "Rich text, in the app's markdown: **bold**, *italic*, [words](https://address) for a link, a line starting \"- \" for a bullet and \"1. \" for a numbered item, a blank line between paragraphs. Nothing else exists: no headings (a bold line serves), tables, code, quotes, images or nested lists. Headings, __bold__, _italic_ and checkboxes are converted; other markup is kept as plain words. A bare https:// address shows as a link. Write a literal * [ ] or \\ with a backslash before it.",
+          "type": "string",
+          "maxLength": 20000
+        },
+        "priority": {
+          "type": "string",
+          "enum": [
+            "none",
+            "low",
+            "medium",
+            "high",
+            "urgent"
+          ]
+        },
+        "due_date": {
+          "description": "YYYY-MM-DD, or null to clear",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "assignees": {
+          "description": "Board member names, handles or ids. [] clears assignees.",
+          "maxItems": 30,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "minLength": 1
+          }
+        },
+        "attachments": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10485760
+              },
+              "content_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              }
+            },
+            "required": [
+              "name",
+              "size_bytes"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Files to attach. Returns an upload URL and token for each file; send the raw bytes with PUT."
+        },
+        "card_id": {
+          "description": "One card id. Use either card_id or card_ids.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "card_ids": {
+          "description": "Several card ids from the same board. Use for bulk edits.",
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          }
+        },
+        "title": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200
+        },
+        "labels": {
+          "type": "object",
+          "properties": {
+            "add": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            },
+            "remove": {
+              "maxItems": 30,
+              "type": "array",
+              "items": {
+                "type": "string",
+                "minLength": 1
+              }
+            }
+          },
+          "additionalProperties": false
+        },
+        "parent_id": {
+          "anyOf": [
+            {
+              "type": "string",
+              "pattern": "^[A-Za-z0-9_-]{1,128}$"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "move_cards",
+    "description": "Move one or more open cards into a column on this board or another. A cross-board move keeps the card id, history, comments and attachments. Access follows the destination board. Use preview:true to see which labels and assignees would be dropped.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_ids": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          }
+        },
+        "board": {
+          "description": "Destination board. Omit to stay on the source board.",
+          "type": "string",
+          "minLength": 1
+        },
+        "column": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lane": {
+          "description": "Omit to keep the lane on the same board, or use null for No lane.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "before_card_id": {
+          "description": "Insert before this card. Omit to place at the bottom.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "preview": {
+          "description": "Report destination and dropped labels or assignees without writing.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "card_ids",
+        "column"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "copy_cards",
+    "description": "Make new cards in a column on this board or another. Copies carry the title, description, priority and due date. Files, comments, history and parent links stay with the originals. Across boards, copies keep institute labels and assignees who belong to the destination board.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_ids": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          }
+        },
+        "board": {
+          "description": "Destination board. Omit to stay on the source board.",
+          "type": "string",
+          "minLength": 1
+        },
+        "column": {
+          "type": "string",
+          "minLength": 1
+        },
+        "lane": {
+          "description": "Omit to keep the lane on the same board, or use null for No lane.",
+          "anyOf": [
+            {
+              "type": "string",
+              "minLength": 1
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "before_card_id": {
+          "description": "Insert before this card. Omit to place at the bottom.",
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "preview": {
+          "description": "Report destination and dropped labels or assignees without writing.",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "card_ids",
+        "column"
+      ],
+      "additionalProperties": false
+    }
+  },
+  {
+    "name": "set_cards_archived",
+    "description": "Archive or restore one or more cards from one board. Send archived:true to archive and archived:false to restore.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_ids": {
+          "minItems": 1,
+          "maxItems": 20,
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[A-Za-z0-9_-]{1,128}$"
+          }
+        },
+        "archived": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "card_ids",
+        "archived"
+      ]
+    }
+  },
+  {
+    "name": "comment",
+    "description": "Post a comment, or edit your own comment by passing comment_id. @mentions work as in the app: @handle, or @all for everyone on the board.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 5000,
+          "description": "Rich text, in the app's markdown: **bold**, *italic*, [words](https://address) for a link, a line starting \"- \" for a bullet and \"1. \" for a numbered item, a blank line between paragraphs. Nothing else exists: no headings (a bold line serves), tables, code, quotes, images or nested lists. Headings, __bold__, _italic_ and checkboxes are converted; other markup is kept as plain words. A bare https:// address shows as a link. Write a literal * [ ] or \\ with a backslash before it."
+        },
+        "comment_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        }
+      },
+      "required": [
+        "card_id",
+        "text"
+      ]
+    }
+  },
+  {
+    "name": "prepare_attachments",
+    "description": "Prepare uploads for an existing card or retry preparation. PUT each file’s raw bytes to its upload_url with the supplied headers.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "attachments": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10485760
+              },
+              "content_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              }
+            },
+            "required": [
+              "name",
+              "size_bytes"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Files to attach. Returns an upload URL and token for each file; send the raw bytes with PUT."
+        }
+      },
+      "required": [
+        "card_id",
+        "attachments"
+      ]
+    }
+  },
+  {
+    "name": "get_attachment_url",
+    "description": "Get a temporary download URL for a ready attachment. Find its id with query_cards include.attachments.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "card_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "attachment_id": {
+          "type": "string",
+          "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        }
+      },
+      "required": [
+        "card_id",
+        "attachment_id"
+      ]
+    }
+  }
+]
