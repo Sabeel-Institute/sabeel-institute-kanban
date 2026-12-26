@@ -1491,6 +1491,13 @@ stay.
 The changes you would notice, newest release first. Fixes for things that
 looked or behaved wrong are listed too, so you know a problem you met is gone.
 
+## 0.31.2 — December 2026
+
+- **Signing out works without a connection.** On a phone that was offline it
+  never finished.
+- **An AI assistant adds each card, board and comment once.** When a reply
+  was lost on the way back, it could add the same one twice.
+
 ## 0.31.1 — December 2026
 
 - **Stats charts line up properly.** The numbers on the left and the
