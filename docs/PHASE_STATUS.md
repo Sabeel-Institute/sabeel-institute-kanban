@@ -455,6 +455,12 @@ the team.
 
 ## Deploy log
 
+### 2026-12-25 — Signing out while offline — v0.31.2
+
+- **Signing out works offline.** On a phone with no connection it never finished; it now takes a moment at most, and the next person on a shared phone does not get the last one's notifications.
+
+The phone apps are new builds, and phones need this version. The website has had this since 16 December; what agents do better is in the backend entries below.
+
 ### 2026-12-25 — Backend: agents on the current MCP version
 
 - **An agent is answered in the newest version of the protocol it connects
