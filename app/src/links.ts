@@ -12,7 +12,8 @@
 
 export type LinkTarget =
   | { kind: 'card'; cardId: string }
-  | { kind: 'board'; boardId: string };
+  | { kind: 'board'; boardId: string }
+  | { kind: 'stats' };
 
 /** The path a card link points at. Prefix with an origin to make a full URL. */
 export function cardPath(cardId: string): string {
@@ -38,5 +39,6 @@ export function parseLinkTarget(input: string): LinkTarget | null {
   if (card) return { kind: 'card', cardId: card[1] };
   const board = path.match(/^\/b\/([A-Za-z0-9_-]+)$/);
   if (board) return { kind: 'board', boardId: board[1] };
+  if (path === '/stats') return { kind: 'stats' };
   return null;
 }

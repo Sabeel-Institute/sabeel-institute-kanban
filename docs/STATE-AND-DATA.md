@@ -84,6 +84,9 @@ Read before writing a query, a form, a trigger or a server write.
   `scripts/backfill-stats.mjs` rebuilds any range from the source documents;
   `bytesRemoved`, each person's changes and the agent counts cannot be
   reconstructed, and it leaves them alone.
+- **An agent's change says so** (`agentAt`, or `via` on what cannot be edited),
+  and `recordStat` takes it: the weekly email tells work by hand from an
+  agent's. A new write an agent can make needs the mark.
 - **One save, one `recordStat` call, naming who did it.** That call is the
   person's change and makes them active. A new kind of write needs its own, from
   a place that knows the actor: a delete is a callable, because a delete event

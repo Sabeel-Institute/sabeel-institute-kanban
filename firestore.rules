@@ -1098,6 +1098,13 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    // ---- The weekly email's records ----
+    // Who was sent which week's, written by the server alone: a client that
+    // could write one could keep an admin's email from being sent.
+    match /digests/{path=**} {
+      allow read, write: if false;
+    }
+
     // `config/app` holds the oldest phone build allowed to run, and the app
     // reads it BEFORE anyone signs in: a build the institute has retired should
     // say so on its first screen, not after a sign-in the rules then refuse.

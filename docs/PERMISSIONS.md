@@ -213,6 +213,7 @@ One definition per rule, mirrored rather than duplicated:
 | Change an institute label | `mayCurate()` on a label without `boardId` in `firestore.rules`, `canCurateLabels` in `deleteLabel` / `countLabelUsage` | `canCurateLabels` |
 | Change a board's own label | `mayCurate()` on a label with `boardId` in `firestore.rules`, `canEditBoardLabels` in `deleteLabel` / `countLabelUsage` | `canEditBoardLabels` |
 | Stats | `isAdmin()` in `firestore.rules` | `canViewStats` |
+| The weekly activity email | role and status read as it is sent, in `runWeeklyDigest` | `canAdministerUsers` shows its switch |
 | Report a problem; accept the rules | `canUseApp` inside `reportProblem` and `acceptRules`; `reports/*` closed to every client in `firestore.rules` | the rules screen in `App.tsx`; Report a problem in More |
 | Administer accounts | `checkAccessChange` in `setUserAccess` | `canAdministerUsers` |
 | The role and status a session acts with (the password door) | `isSignedIn()` and `role()` in `firestore.rules`, `isActive()` in `storage.rules`, `sessionAccess` through `actorOf` in every callable, `beforeSignIn` | `sessionAccess` in `session.ts` |

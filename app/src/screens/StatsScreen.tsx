@@ -21,7 +21,7 @@ import {
   type StatsDayEntry,
   type StatsMetric,
   type StatsMonthDoc,
-  type StatsPersonCounter,
+  type StatsDrawnCounter,
   type StatsPoint,
 } from '@sabeel/shared';
 import { useMyBoards, useArchivedBoards } from '../boards';
@@ -558,7 +558,7 @@ function Chart({
 
   const parts = isPersonMetric(metric) ? STATS_PERSON_PARTS[metric] : [];
   const stacked = parts.length > 1;
-  const partColor: Record<StatsPersonCounter, string> = {
+  const partColor: Record<StatsDrawnCounter, string> = {
     changesBy: t.chart.bar,
     agentReadsBy: t.chart.agentReads,
     agentWritesBy: t.chart.agentWrites,

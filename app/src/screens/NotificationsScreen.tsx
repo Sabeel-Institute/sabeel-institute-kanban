@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
-import { NOTIFICATION_RETENTION_DAYS, NOTIFY_EVENTS } from '@sabeel/shared';
+import { NOTIFICATION_RETENTION_DAYS, NOTIFY_EVENTS, canAdministerUsers } from '@sabeel/shared';
 import {
   alertsView,
   dismiss,
@@ -246,7 +246,7 @@ export function NotificationsScreen({ user }: { user: SessionUser }) {
           ) : null}
 
           <Heading>What you are told about</Heading>
-          {NOTIFY_EVENTS.map((spec) => {
+          {NOTIFY_EVENTS.filter((spec) => !spec.adminOnly || canAdministerUsers(user)).map((spec) => {
             const on = prefs[spec.event] ?? spec.defaultOn;
             return (
               <Panel key={spec.event}>

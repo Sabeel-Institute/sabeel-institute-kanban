@@ -1142,6 +1142,29 @@ of editing rather than once per save (decided 2026-11-02):
 | A card arrived in a column you watch (`columnArrival`) | that column's watchers | once the card is quiet | on |
 | A card assigned to you is due soon (`dueSoon`) | the assignees | 08:00 in `ORG_TIMEZONE` | on |
 | A new user is awaiting approval (`newUserPending`) | all admins | at once | on |
+| The weekly activity email (`weeklyDigest`) | all admins | Mondays 08:00 in `ORG_TIMEZONE`, by email only | on |
+
+The last two are admins' alone, and only admins are shown their switches.
+
+**The weekly activity email** (Faisal, 2026-12-28) shows admins whether people
+use the kanban and whether they are taking up agents: last week, Sunday to
+Saturday, from the counters Stats draws. Six figures, each beside the week
+before's; who was active, one row a person, by hand and through their agent;
+changes day by day; the busiest boards; and the boards with the most overdue
+cards as of that morning. Counts and names only, never a card's title or
+anybody's words.
+
+- **By hand** is a person's changes less those their agent made
+  (`agentChangesBy`), both counted as they happen. The agent columns count its
+  calls, as Stats does, and one call can change many cards.
+- The first is sent once a full week has been counted, and compares with
+  nothing until there are two. A week with nothing in it still sends, so that
+  silence means something broke.
+- `digests/{week}` keeps the overdue count for next week to compare with, and
+  one record a person made before their copy is sent, so a second run sends
+  nobody a second copy. A failed send reaches Sentry and is not tried again.
+- It must read in every mail app, light or dark, with pictures off. What that
+  rules out is in `functions/src/digestMessage.ts`, and its test holds it.
 
 **A card's followers are its subscribers and its assignees.** Being assigned
 makes you a follower without writing you into `subscriberUids`. Only assignees

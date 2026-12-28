@@ -9,6 +9,7 @@
 // firebase-admin / firebase-functions stay external: they are real dependencies
 // in package.json and the runtime provides them.
 import * as esbuild from 'esbuild';
+import { mailLogo } from './mailLogo.mjs';
 
 await esbuild.build({
   entryPoints: ['src/index.ts'],
@@ -17,6 +18,7 @@ await esbuild.build({
   target: 'node22',
   format: 'cjs',
   outfile: 'lib/index.js',
+  define: { MAIL_LOGO: JSON.stringify(mailLogo()) },
   external: ['firebase-admin', 'firebase-functions', '@sentry/node'],
   sourcemap: true,
   logLevel: 'info',

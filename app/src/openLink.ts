@@ -18,10 +18,14 @@ import { WEB_ORIGIN } from './share';
 /** Where the app is served; on the web `WEB_ORIGIN` is wherever this tab came from. */
 const PRODUCTION_ORIGIN = 'https://sabeel-institute-kanban.web.app';
 
-/** Open a card or a board. A card's board is found live: a card can move. */
+/** Open a card, a board or Stats. A card's board is found live: a card can move. */
 export async function openLinkTarget(target: LinkTarget, cancelled: () => boolean = () => false) {
   if (target.kind === 'board') {
     push({ name: 'board', boardId: target.boardId });
+    return;
+  }
+  if (target.kind === 'stats') {
+    push({ name: 'stats' });
     return;
   }
   const boardId = await findCardBoard(target.cardId);

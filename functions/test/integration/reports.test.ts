@@ -7,7 +7,8 @@ import {
   REPORT_TEXT_MAX,
   REPORT_TO,
 } from '@sabeel/shared';
-import { fileReport, type ReportSender } from '../../src/reports';
+import { fileReport } from '../../src/reports';
+import type { MailSender } from '../../src/mailSender';
 import type { ComposedMessage } from '../../src/reportMessage';
 import {
   adminAuth,
@@ -57,7 +58,7 @@ const allReports = async () => (await adminDb().collection('reports').count().ge
 /** A sender that records what it was asked to send, and answers like Gmail. */
 function recordingSender() {
   const sent: ComposedMessage[] = [];
-  const send: ReportSender = async (message) => {
+  const send: MailSender<ComposedMessage> = async (message) => {
     sent.push(message);
     return { status: 'sent', messageId: `gmail-${sent.length}` };
   };
@@ -226,7 +227,7 @@ describe('the send, counted (fileReport in process)', () => {
   });
 
   it('keeps the report when the email fails, records why, and says it was not mailed', async () => {
-    const failing: ReportSender = async () => {
+    const failing: MailSender<ComposedMessage> = async () => {
       throw new Error('sending through Gmail: HTTP 503 Backend Error');
     };
     const out = await fileReport({ uid: BROKEN, role: 'member', status: 'active' }, { text: 'It broke.' }, failing, adminDb());

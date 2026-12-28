@@ -36,7 +36,9 @@ export type NotifyEvent =
   /** A card arrived in a column, or on a board with lanes a lane, you watch. */
   | 'columnArrival'
   | 'dueSoon'
-  | 'newUserPending';
+  | 'newUserPending'
+  /** Not a notice but an email, on the same switches (functions/src/digest.ts). */
+  | 'weeklyDigest';
 
 export interface UserDoc {
   displayName: string;

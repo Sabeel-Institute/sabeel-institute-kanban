@@ -40,11 +40,14 @@ export type StatsPersonMetric = 'changes' | 'agentReads' | 'agentWrites' | 'agen
  */
 export type StatsMetric = StatsCounter | StatsPersonMetric | 'activePeople';
 
+/** The per-person counters a chart draws; what an agent changed is for the weekly email. */
+export type StatsDrawnCounter = Exclude<StatsPersonCounter, 'agentChangesBy'>;
+
 /**
  * The stored maps behind each per-person measure, in the order a stacked bar
  * draws them from the bottom. More than one is a stack.
  */
-export const STATS_PERSON_PARTS: Record<StatsPersonMetric, readonly { counter: StatsPersonCounter; label: string }[]> = {
+export const STATS_PERSON_PARTS: Record<StatsPersonMetric, readonly { counter: StatsDrawnCounter; label: string }[]> = {
   changes: [{ counter: 'changesBy', label: 'Changes' }],
   agentReads: [{ counter: 'agentReadsBy', label: 'Reads' }],
   agentWrites: [{ counter: 'agentWritesBy', label: 'Writes' }],
@@ -245,6 +248,21 @@ export interface StatsPerson {
   parts: number[];
 }
 
+/** One per-person counter over `[from..to]`: uid -> count, only those with any. */
+export function personCounts(
+  series: readonly StatsDayEntry[],
+  from: string,
+  to: string,
+  counter: StatsPersonCounter,
+): Map<string, number> {
+  const byUid = new Map<string, number>();
+  for (const entry of series) {
+    if (entry.day < from || entry.day > to) continue;
+    for (const [uid, n] of Object.entries(entry.stats[counter] ?? {})) byUid.set(uid, (byUid.get(uid) ?? 0) + n);
+  }
+  return byUid;
+}
+
 /** Who is behind a per-person measure over `[from..to]`, the most first. */
 export function peopleBetween(
   series: readonly StatsDayEntry[],
@@ -252,20 +270,12 @@ export function peopleBetween(
   to: string,
   metric: StatsPersonMetric,
 ): StatsPerson[] {
-  const counters = STATS_PERSON_PARTS[metric];
-  const byUid = new Map<string, number[]>();
-  for (const entry of series) {
-    if (entry.day < from || entry.day > to) continue;
-    counters.forEach(({ counter }, i) => {
-      for (const [uid, n] of Object.entries(entry.stats[counter] ?? {})) {
-        const parts = byUid.get(uid) ?? counters.map(() => 0);
-        parts[i] += n;
-        byUid.set(uid, parts);
-      }
-    });
-  }
-  return [...byUid]
-    .map(([uid, parts]) => ({ uid, parts, value: parts.reduce((n, part) => n + part, 0) }))
+  const counts = STATS_PERSON_PARTS[metric].map(({ counter }) => personCounts(series, from, to, counter));
+  return [...new Set(counts.flatMap((byUid) => [...byUid.keys()]))]
+    .map((uid) => {
+      const parts = counts.map((byUid) => byUid.get(uid) ?? 0);
+      return { uid, parts, value: parts.reduce((n, part) => n + part, 0) };
+    })
     .sort((a, b) => b.value - a.value || a.uid.localeCompare(b.uid));
 }
 

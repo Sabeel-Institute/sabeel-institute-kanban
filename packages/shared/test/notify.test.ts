@@ -14,10 +14,12 @@ describe('the default event set', () => {
   });
 
   it('stays small — every addition is a tax on attention', () => {
-    // Seven since 2026-11-02, when the two comment events became one and the
+    // Six for everybody since 2026-11-02, when the two comment events became one and the
     // move event became `cardChanged` beside `columnArrival`. Raising it has to
     // be a decision rather than a side effect.
-    expect(NOTIFY_EVENTS.length).toBeLessThanOrEqual(7);
+    expect(NOTIFY_EVENTS.filter((e) => !e.adminOnly).length).toBeLessThanOrEqual(6);
+    // An admin has two more: someone waiting, and the weekly email (2026-12-28).
+    expect(NOTIFY_EVENTS.filter((e) => e.adminOnly).map((e) => e.event)).toEqual(['newUserPending', 'weeklyDigest']);
   });
 
   it('defaults are derived from the list, so a new event cannot ship without one', () => {

@@ -1842,6 +1842,11 @@ try {
   // Preferences are per-event and per-board.
   await sara.getByRole('button', { name: 'Settings' }).click();
   await sara.getByText('What you are told about').first().waitFor({ timeout: 15000 });
+  check(
+    'a member is not offered the switches for what only admins are sent',
+    (await sara.getByRole('switch', { name: 'You are @mentioned' }).count()) === 1 &&
+      (await sara.getByRole('switch', { name: /Weekly activity email|waiting for approval/ }).count()) === 0,
+  );
 
   /*
    * The panel must always say SOMETHING about this device — exactly one of the

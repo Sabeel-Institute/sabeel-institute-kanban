@@ -1074,6 +1074,37 @@ try {
     await page.screenshot({ path: join(SHOTS, 'stats-first-day.png'), fullPage: true });
   }
 
+  // ---- The weekly email: its switch, and where its button lands (issue #233) ----
+  {
+    const email = page.getByRole('switch', { name: 'Weekly activity email' });
+    const settings = async () => {
+      await page.getByRole('button', { name: /^Alerts/ }).first().click();
+      await page.getByRole('button', { name: 'Notification settings' }).click();
+      await email.waitFor({ timeout: 15000 });
+    };
+    await settings();
+    check(
+      'an admin has both admin switches, on until turned off',
+      (await email.isChecked()) && (await page.getByRole('switch', { name: 'Someone is waiting for approval' }).isChecked()),
+    );
+    await email.click();
+    const stored = async () => (await db.collection('users').where('role', '==', 'admin').get()).docs[0].get('notifyPrefs.weeklyDigest');
+    for (let i = 0; i < 20 && (await stored()) !== false; i++) await page.waitForTimeout(250);
+    check('turning the weekly email off is stored where the server reads it', (await stored()) === false);
+    for (const width of [320, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await email.scrollIntoViewIfNeeded();
+      await page.screenshot({ path: join(SHOTS, `weekly-email-switch-${width}.png`) });
+    }
+    await page.goto(new URL('/stats', BASE).href);
+    check(
+      'the link in the email opens Stats',
+      await page.getByRole('button', { name: /^Board filter, currently/ }).waitFor({ timeout: 45000 }).then(() => true, () => false),
+    );
+    await settings();
+    check('and the switch is still off after a reload', !(await email.isChecked()));
+  }
+
   await ctx.close();
 } catch (e) {
   await captureFailure(e);

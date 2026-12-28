@@ -1308,6 +1308,17 @@ History goes back **twelve months** and is kept indefinitely. Figures for past
 days are counted once and stored, so the screen opens instantly however much
 history there is; only the current day is worked out live.
 
+## 3.5 The weekly activity email
+
+Every Monday morning each admin gets an email about the week before, Sunday to
+Saturday: how many people were active and how many used an AI assistant, who did
+what by hand and through their assistant, the changes on each day, the busiest
+boards, and the boards with the most overdue cards that morning. A board's name
+opens the board, and **Open Stats** opens Stats.
+
+It is on unless you turn it off: **Alerts → the gear → Weekly activity email**.
+Only admins see that switch, and turning yours off changes nobody else's.
+
 ---
 
 # Part 4 — "How do I…?" quick answers
@@ -1451,6 +1462,9 @@ leaves your **Sort** alone.
 **More → Stats** — cards created and archived, comments, how many different
 people were active, changes, files, and what AI assistants did, by day, week or
 month. Your AI assistant can answer the same questions if you ask it.
+
+**…stop the weekly activity email?** *(admins)*
+**Alerts → the gear**, and turn off **Weekly activity email**.
 
 **…see which boards those numbers came from?** *(admins)*
 **Tap a bar.** The panel underneath lists the boards behind it, largest first,
