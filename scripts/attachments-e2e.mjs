@@ -409,6 +409,19 @@ try {
       check(`a long file name wraps inside the history at ${width}px`, right <= width && lines > 1, `ends at ${Math.round(right)}, ${lines} lines`);
       await page.screenshot({ path: join(SHOTS, `attach-long-name-history-${width}.png`) });
     }
+    // Resizing a window across the width where the side rail becomes a bottom
+    // bar built the screen anew, and an unsent comment went with it (#236).
+    const draft = page.locator('[data-testid="comment-editor"]');
+    await draft.click();
+    await page.keyboard.type('Half a thought');
+    for (const width of [390, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(600);
+      check(`an unsent comment is still there at ${width}px`, (await draft.innerText()).includes('Half a thought'));
+    }
+    await draft.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Backspace');
   }
 
   // ---- The BOARD badges the card ------------------------------------------
@@ -546,11 +559,11 @@ try {
     // Deleting a comment takes its files, and says which.
     dialogs.length = 0;
     await page.getByRole('button', { name: 'Delete comment' }).first().click();
-    await inCardList('minutes.txt').waitFor({ state: 'detached', timeout: 25000 });
+    // One at a time, in no order the page promises.
+    for (const name of ['agenda.txt', 'minutes.txt']) await inCardList(name).waitFor({ state: 'detached', timeout: 25000 });
     check(
       'deleting a comment names its files and deletes them',
       /agenda\.txt, minutes\.txt will be deleted with it/.test(dialogs.join('|')) &&
-        (await inCardList('agenda.txt').count()) === 0 &&
         (await inCardList('diagram.png').count()) === 1,
       dialogs.join(' | '),
     );

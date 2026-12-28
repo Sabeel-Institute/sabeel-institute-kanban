@@ -1141,7 +1141,7 @@ try {
   await admin
     .getByRole('checkbox', { name: 'Select Bulk four' })
     .click({ modifiers: ['Shift'] });
-  await admin.getByText('3 selected').waitFor({ timeout: 15000 });
+  await admin.getByText('4 selected').waitFor({ timeout: 15000 });
   check('shift-click selects a range', true);
   await admin.screenshot({ path: join(SHOTS, 'p7-bulk-selected-light.png'), fullPage: true });
 
