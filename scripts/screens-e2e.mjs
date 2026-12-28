@@ -463,6 +463,13 @@ for (const [id, columnId, title, priority] of CARDS) {
     body: 'A **formatted** comment, so the rendered thread is measured too:\n\n- with a bullet\n- and [a link](https://example.org)',
     mentionUids: [], createdAt: now, authorName: 'Faisal', via: 'agent',
   });
+  // A file on the comment, so it is drawn twice, in the card's list and under
+  // the words. Its name is longer than a phone is wide. No bytes: nothing opens it.
+  await db.doc(`cards/${id}/attachments/at1`).set({
+    name: 'Signed venue agreement with the second page and the deposit receipt.pdf',
+    contentType: 'application/pdf', uploadedBy: uid, uploadedAt: now,
+    status: 'ready', sizeBytes: 184320, commentId: 'cm1',
+  });
 }
 await db.doc('cards/sw_archived').set({
   boardId: BOARD, title: 'An archived card', description: '', columnId: 'c1', rank: 'Vz',
@@ -714,7 +721,7 @@ async function rulesScreen(page, tag, width) {
 }
 
 // ---- The tour --------------------------------------------------------------
-const SCREENS = 44;
+const SCREENS = 45;
 
 /**
  * Text that does not reach the brand's contrast against what it is drawn on:
@@ -1265,6 +1272,22 @@ async function tour(page, tag, width) {
     // Leaves Bold ACTIVE, so the shot shows the toolbar's selected state.
     await page.getByRole('button', { name: 'Bold', exact: true }).last().click();
     await page.keyboard.type('ready to send');
+    await page.waitForTimeout(400);
+  });
+
+  /** A chosen file under the box, before it is posted: a row of its own. */
+  await visit('card-comment-file', async () => {
+    const chooser = page.waitForEvent('filechooser', { timeout: 20000 });
+    await page.getByRole('button', { name: 'Add a file to this comment' }).click();
+    await (await chooser).setFiles({
+      name: 'Photograph of the hall taken from the back of the stage.txt',
+      mimeType: 'text/plain', buffer: Buffer.from('sweep'),
+    });
+    await page.getByRole('button', { name: 'Add', exact: true }).click();
+    await page.locator('[data-testid="comment-draft-files"]').waitFor({ timeout: 15000 });
+    // Back into the text, at its end, where the mention below is typed.
+    await page.locator('[data-testid="comment-editor"]').click();
+    await page.keyboard.press('Control+End');
     await page.waitForTimeout(400);
   });
 

@@ -10,6 +10,7 @@ import { db, functions, storage } from './firebase';
 import { EMULATOR_HOST, USE_EMULATORS } from './env';
 import { useLiveQuery } from './liveQuery';
 import type { Untimed } from './slowWrites';
+import { createViewStore } from './viewState';
 import type { SessionUser } from './session';
 
 export interface Attachment {
@@ -19,6 +20,8 @@ export interface Attachment {
   uploadedBy: string;
   uploadedAt: number;
   status: 'uploading' | 'ready';
+  /** The comment it was added to, on a file that is on one. */
+  commentId?: string;
   /** Server-read at finalize, so absent while the upload is in flight. */
   sizeBytes?: number;
 }
@@ -47,9 +50,41 @@ export function useAttachments(cardId: string) {
         uploadedBy: (d.data.uploadedBy as string) ?? '',
         uploadedAt: (d.data.uploadedAt as number) ?? 0,
         status: d.data.status === 'ready' ? 'ready' : 'uploading',
+        commentId: d.data.commentId as string | undefined,
         sizeBytes: d.data.sizeBytes as number | undefined,
       })),
   );
+}
+
+/**
+ * How far each upload THIS app started has got, by attachment id; null before
+ * the first bytes move.
+ *
+ * Outside every component, because one upload is drawn in two places (the
+ * card's list, and the comment it is being added to) and outlives both: the
+ * record exists before its bytes do, so the live query draws a row while they
+ * are still moving. A row in `uploading` with nothing here is an upload that
+ * was abandoned or is someone else's, and says so rather than looking like a
+ * file that ought to open.
+ */
+const uploads = createViewStore<{ progress: Record<string, number | null> }>({ progress: {} });
+
+/** This app's upload of one attachment: undefined when it has none in flight. */
+export function useUploadProgress(attachmentId: string | undefined): number | null | undefined {
+  const { progress } = uploads.use();
+  return attachmentId === undefined ? undefined : progress[attachmentId];
+}
+
+function setProgress(attachmentId: string, fraction: number | null): void {
+  uploads.set((p) => ({ progress: { ...p.progress, [attachmentId]: fraction } }));
+}
+
+function clearProgress(attachmentId: string): void {
+  uploads.set((p) => {
+    const next = { ...p.progress };
+    delete next[attachmentId];
+    return { progress: next };
+  });
 }
 
 const call =
@@ -139,20 +174,22 @@ export async function uploadAttachment(params: {
   cardId: string;
   picked: PickedFile;
   user: SessionUser;
-  /** Fires before anything is awaited, so the caller can show the row at once. */
-  onStart: (attachmentId: string) => void;
-  onProgress: (attachmentId: string, fraction: number) => void;
+  /** The comment it goes on, which need not be posted yet. */
+  commentId?: string;
+  /** Fires before anything is awaited, for a caller that draws the file itself. */
+  onStart?: (attachmentId: string) => void;
   /**
    * Keeps the byte transfer out of the slow-write measurement — see
-   * slowWrites.ts. REQUIRED rather than defaulted to identity: this has exactly
-   * one call site, and an optional one is a thing to forget there.
+   * slowWrites.ts. REQUIRED rather than defaulted to identity: an optional one
+   * is a thing to forget.
    */
   untimed: Untimed;
 }): Promise<void> {
-  const { cardId, picked, user, onStart, onProgress, untimed } = params;
+  const { cardId, picked, user, commentId, onStart, untimed } = params;
   const target = doc(attachmentsRef(cardId));
   const attachmentId = target.id;
-  onStart(attachmentId);
+  setProgress(attachmentId, null);
+  onStart?.(attachmentId);
 
   // Sanitise HERE as well as at finalize, for two reasons.
   //
@@ -171,21 +208,37 @@ export async function uploadAttachment(params: {
   // picks its icon from it, so an unnormalised value shows one glyph during the
   // upload and a different one the instant the server rewrites it.
   const name = sanitizeAttachmentName(picked.name);
-  await setDoc(target, {
-    name,
-    contentType: normalizeContentType(picked.contentType),
-    uploadedBy: user.uid,
-    uploadedAt: Date.now(),
-    status: 'uploading',
-  });
+  try {
+    await setDoc(target, {
+      name,
+      contentType: normalizeContentType(picked.contentType),
+      uploadedBy: user.uid,
+      uploadedAt: Date.now(),
+      status: 'uploading',
+      ...(commentId ? { commentId } : {}),
+    });
+    await sendAndConfirm(cardId, attachmentId, picked, untimed);
+  } finally {
+    // Either way: on success the row is `ready` and renders from the document,
+    // and on failure the row is gone.
+    clearProgress(attachmentId);
+  }
+}
 
+/** The bytes and their confirmation, rolled back together if either fails. */
+async function sendAndConfirm(
+  cardId: string,
+  attachmentId: string,
+  picked: PickedFile,
+  untimed: Untimed,
+): Promise<void> {
   try {
     // The transfer is UNTIMED and the two round trips either side are not: how
     // long 10MB takes is a fact about the connection, while `setDoc` and
     // `finalize` should be quick whatever the file weighs. Only the second kind
     // is worth an alert.
     await untimed(() =>
-      sendBytes(cardId, attachmentId, picked, (f) => onProgress(attachmentId, f)),
+      sendBytes(cardId, attachmentId, picked, (f) => setProgress(attachmentId, f)),
     );
     await finalize({ cardId, attachmentId });
   } catch (e) {

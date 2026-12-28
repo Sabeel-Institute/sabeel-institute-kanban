@@ -545,6 +545,27 @@ describe('Kanban write tools', () => {
     const queried = await call('query_cards', { ids: [card.id], include: { attachments: true, comments: 1 } });
     expect(queried.cards[0]).toMatchObject({ comments: [{ id: comment.commented, text: 'Updated draft' }], attachments: [{ id: upload.id }] });
 
+    // A comment that is only a file, then a second file added by an edit that
+    // leaves its (absent) words alone.
+    const flyer = await call('add_card', { board: source.id, column: 'To Do', lane: null, title: 'Flyer' });
+    const send = async (file: { upload_url: string; method: string; headers: Record<string, string> }) =>
+      (await fetch(file.upload_url, { method: file.method, headers: file.headers, body: bytes })).status;
+    const size_bytes = Buffer.byteLength(bytes);
+    const shown = await call('comment', { card_id: flyer.id, attachments: [{ name: 'front.txt', size_bytes }] });
+    expect(await send(shown.attachments[0])).toBe(200);
+    const more = await call('comment', { card_id: flyer.id, comment_id: shown.commented, attachments: [{ name: 'back.txt', size_bytes }] });
+    expect(await send(more.attachments[0])).toBe(200);
+    const [flyerCard] = (await call('query_cards', { ids: [flyer.id], include: { attachments: true, comments: 5 } })).cards;
+    expect(flyerCard.comments).toEqual([expect.objectContaining({ id: shown.commented, text: '' })]);
+    expect(flyerCard.attachments.map((a: { name: string; comment_id?: string }) => [a.name, a.comment_id]).sort()).toEqual([
+      ['back.txt', shown.commented], ['front.txt', shown.commented],
+    ]);
+    // Words given on an edit change them; a file on the card names no comment.
+    await call('comment', { card_id: flyer.id, comment_id: shown.commented, text: 'Both sides' });
+    expect((await adminDb().doc(`cards/${flyer.id}/comments/${shown.commented}`).get()).get('body')).toBe('Both sides');
+    expect(queried.cards[0].attachments[0].comment_id).toBeUndefined();
+    expect((await client.callTool({ name: 'comment', arguments: { card_id: flyer.id } })).isError).toBe(true);
+
     const quiet = await call('clone_board', { board: source.id, name: 'Quiet clone' });
     const [clonedBoard] = await call('query_boards', { board: quiet.id, include: { members: true, details: true } });
     expect(clonedBoard.members).toEqual([{ id: organizer, name: 'Writer', handle: 'mcpwriter', owner: true }]);

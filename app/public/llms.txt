@@ -36,7 +36,7 @@ The server names the person it acts for ("me") and today's date in Houston. Four
 - `query_alerts`: the person's inbox (mentions, replies, assignments), unread first.
 - `create_board` starts a blank board. `clone_board` starts from an active board or template and copies its columns, lanes, detail fields with blank values, and unarchived cards and subtasks. The signed-in person is the only initial board member and owner. Institute admins can see every board.
 - `update_board` edits board settings together. Use `list_addable_people` to find people before adding them. `set_board_archived` archives or restores a board.
-- `add_card`, `update_card`, `move_cards`, `copy_cards`, `set_cards_archived`: create, edit, move, copy, archive and restore work. `comment` posts or edits your own comments (`@handle` mentions a person; `@all` mentions the whole board).
+- `add_card`, `update_card`, `move_cards`, `copy_cards`, `set_cards_archived`: create, edit, move, copy, archive and restore work. `comment` posts or edits your own comments (`@handle` mentions a person; `@all` mentions the whole board), with files if you pass `attachments`.
 - Attachments: pass file names and sizes in a card write, or use `prepare_attachments`. PUT the raw bytes to the returned URL with its headers. Use `get_attachment_url` for a ready file’s temporary download link.
 
 ### Common workflows

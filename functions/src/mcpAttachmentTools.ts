@@ -23,7 +23,13 @@ export const attachmentInputs = z.object({
 
 export type AttachmentInputs = z.infer<typeof attachmentInputs>;
 
-async function prepareAttachments(base: string, me: McpActor, cardId: string, files: AttachmentInputs) {
+/** Where files go: on a card, and under one of its comments when it is named. */
+interface AttachTo {
+  cardId: string;
+  commentId?: string;
+}
+
+async function prepareAttachments(base: string, me: McpActor, { cardId, commentId }: AttachTo, files: AttachmentInputs) {
   const db = getFirestore();
   const card = db.doc(`cards/${cardId}`);
   return db.runTransaction(async (tx) => {
@@ -40,6 +46,7 @@ async function prepareAttachments(base: string, me: McpActor, cardId: string, fi
       const expiresAt = now + MCP_UPLOAD_TTL_MS;
       const pending: AttachmentDoc = {
         name, contentType: normalizeContentType(file.content_type), uploadedBy: me.uid, uploadedAt: now, status: 'uploading',
+        ...(commentId ? { commentId } : {}),
       };
       const reservation: UploadReservation = {
         cardId, uploadedBy: me.uid, tokenHash: hash(token), expiresAt, size: file.size_bytes,
@@ -52,12 +59,15 @@ async function prepareAttachments(base: string, me: McpActor, cardId: string, fi
   });
 }
 
-export async function withAttachments<T extends { id: string }>(base: string, me: McpActor, card: T, files: AttachmentInputs | undefined) {
-  if (!files?.length) return card;
+/** What was saved, with an upload for each file. The save stands if preparing them fails. */
+export async function withAttachments<T extends object>(base: string, me: McpActor, saved: T, to: AttachTo, files: AttachmentInputs | undefined) {
+  if (!files?.length) return saved;
   try {
-    return { ...card, attachments: await prepareAttachments(base, me, card.id, files) };
+    return { ...saved, attachments: await prepareAttachments(base, me, to, files) };
   } catch {
-    return { ...card, attachment_error: 'The card is saved. Use prepare_attachments to retry preparing files.' };
+    return { ...saved, attachment_error: to.commentId
+      ? 'The comment is saved. Call comment again with its comment_id and the attachments to retry preparing files.'
+      : 'The card is saved. Use prepare_attachments to retry preparing files.' };
   }
 }
 
@@ -200,7 +210,7 @@ export function registerAttachmentTools({ server, run, me }: WriteTools, base: s
   server.registerTool('prepare_attachments', {
     description: 'Prepare uploads for an existing card or retry preparation. PUT each file’s raw bytes to its upload_url with the supplied headers.',
     inputSchema: z.object({ card_id: docId, attachments: attachmentInputs }),
-  }, (f) => run(async () => writeResult({ card_id: f.card_id, attachments: await prepareAttachments(base, me, f.card_id, f.attachments) })));
+  }, (f) => run(async () => writeResult({ card_id: f.card_id, attachments: await prepareAttachments(base, me, { cardId: f.card_id }, f.attachments) })));
 
   server.registerTool('get_attachment_url', {
     description: 'Get a temporary download URL for a ready attachment. Find its id with query_cards include.attachments.',

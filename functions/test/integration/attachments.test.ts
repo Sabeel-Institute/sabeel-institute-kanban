@@ -295,6 +295,48 @@ describe('finalizeAttachment', () => {
   });
 });
 
+describe('a file on a comment', () => {
+  it('is a file on the card like any other, its history naming the comment and joining no notice', async () => {
+    // Its followers hear about the comment at once; a change notice for the
+    // file on it would be the same news twice.
+    const cardId = 'at_commentfile';
+    await adminDb().doc(`cards/${cardId}`).set({
+      ...(await adminDb().doc(`cards/${CARD}`).get()).data(), attachmentCount: 0, lastActivityAt: 1,
+    });
+    const pending = async () =>
+      Object.values(
+        ((await adminDb().doc(`pendingNotices/${cardId}`).get()).data()?.entries ?? {}) as Record<
+          string,
+          { type: string; to?: string; from?: string }
+        >,
+      );
+    await uploaded('at_oncomment', { name: 'flyer.pdf', commentId: 'c_one' }, cardId);
+    await uploaded('at_oncard', { name: 'plain.pdf' }, cardId);
+    await callFunction('finalizeAttachment', { cardId, attachmentId: 'at_oncomment' }, memToken);
+    await callFunction('finalizeAttachment', { cardId, attachmentId: 'at_oncard' }, memToken);
+    expect((await adminDb().doc(`cards/${cardId}`).get()).get('attachmentCount')).toBe(2);
+
+    await callFunction('deleteAttachment', { cardId, attachmentId: 'at_oncomment' }, memToken);
+    await callFunction('deleteAttachment', { cardId, attachmentId: 'at_oncard' }, memToken);
+    expect((await adminDb().doc(`cards/${cardId}`).get()).get('attachmentCount')).toBe(0);
+
+    const files = (await activityFor(cardId)).filter((a) => /tached$/.test(a.type));
+    expect(files.filter((a) => (a.to ?? a.from) === 'flyer.pdf')).toEqual([
+      expect.objectContaining({ commentId: 'c_one' }),
+      expect.objectContaining({ commentId: 'c_one' }),
+    ]);
+    // The card's own file is the signal that the notice trigger has run for
+    // entries written after the comment's.
+    const waiting = await waitFor('both of the plain file’s entries pending', async () => {
+      const entries = await pending();
+      return entries.filter((e) => (e.to ?? e.from) === 'plain.pdf').length === 2 ? entries : undefined;
+    });
+    expect(waiting.map((e) => e.to ?? e.from)).not.toContain('flyer.pdf');
+    await new Promise((r) => setTimeout(r, 1500));
+    expect((await pending()).map((e) => e.to ?? e.from)).not.toContain('flyer.pdf');
+  });
+});
+
 describe('deleteAttachment', () => {
   it('removes the object AND the record, and names who did it', async () => {
     const id = 'at_del';

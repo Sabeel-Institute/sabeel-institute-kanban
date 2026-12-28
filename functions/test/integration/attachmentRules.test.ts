@@ -208,6 +208,37 @@ describe('creating an attachment record', () => {
   });
 });
 
+describe('a file on a comment', () => {
+  const add = (uid: string, id: string, commentId: unknown) =>
+    setDoc(
+      doc(fs(uid, 'member'), `${attachments(CARD)}/${id}`),
+      attachment({ uploadedBy: uid, commentId }),
+    );
+
+  beforeEach(async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), `cards/${CARD}/comments/theirs`), {
+        authorUid: 'member2', body: 'Mine', mentionUids: [], createdAt: 1,
+      });
+    });
+  });
+
+  it('may name a comment not posted yet, since the files go first', async () => {
+    await assertSucceeds(add('member1', 'early', 'notposted'));
+  });
+
+  it('may join a comment of the uploader’s own, and nobody else’s', async () => {
+    await assertSucceeds(add('member2', 'own', 'theirs'));
+    await assertFails(add('member1', 'forged', 'theirs'));
+  });
+
+  it('refuses anything that is not a comment’s id', async () => {
+    for (const [i, bad] of ['', 'a/b', '../cards', 'x'.repeat(129), 7, null].entries()) {
+      await assertFails(add('member1', `bad${i}`, bad));
+    }
+  });
+});
+
 describe('attachments are never edited or deleted by a client', () => {
   const existing = (db: ReturnType<typeof fs>) => doc(db, `${attachments(CARD)}/existing`);
 

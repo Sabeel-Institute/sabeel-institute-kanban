@@ -77,7 +77,7 @@ board — is what lets you:
 - make another member an owner, or take it away
 - archive the board, and restore it
 - permanently delete a card (members can only archive)
-- delete anybody's comment
+- delete anybody's comment, and the files on it
 
 It grants nothing anywhere else. Owning three boards and owning none are the same
 thing on the fourth.

@@ -896,8 +896,10 @@ service cloud.firestore {
         && (!('via' in comment()) || (isAgentSession() && comment().via == 'agent'))
         // Authorship cannot be forged: you comment as yourself or not at all.
         && comment().authorUid == request.auth.uid
+        // May be empty: a comment can be just files. Rules cannot count the
+        // files that name it, so refusing one with neither words nor files is
+        // the app's and the agents' tool's.
         && comment().body is string
-        && comment().body.size() > 0
         && comment().body.size() <= 5000
         && comment().mentionUids is list
         // Mentions must be board members, or a mention would notify someone who
@@ -916,7 +918,6 @@ service cloud.firestore {
         && comment().authorUid == resource.data.authorUid
         && comment().createdAt == resource.data.createdAt
         && comment().body is string
-        && comment().body.size() > 0
         && comment().body.size() <= 5000
         // The SAME mention check as create. It was missing here while
         // `mentionUids` sat in the allowlist above, so the board-membership
@@ -959,6 +960,14 @@ service cloud.firestore {
       function attachment() {
         return request.resource.data;
       }
+      // A file may name the comment it is on. It uploads before that comment is
+      // posted, so a comment that does not exist yet is fine; one that does
+      // must be the uploader's own, or a file could be put under a colleague's
+      // words.
+      function commentIsMine() {
+        let path = /databases/$(database)/documents/cards/$(cardId)/comments/$(attachment().commentId);
+        return !exists(path) || get(path).data.authorUid == request.auth.uid;
+      }
 
       allow get, list: if onBoard();
 
@@ -967,7 +976,11 @@ service cloud.firestore {
       // client cannot write it at all.
       allow create: if onBoard()
         && !attachmentId.matches('^mcp_[A-Za-z0-9]{20}$')
-        && attachment().keys().hasOnly(['name', 'contentType', 'uploadedBy', 'uploadedAt', 'status'])
+        && attachment().keys().hasOnly(['name', 'contentType', 'uploadedBy', 'uploadedAt', 'status', 'commentId'])
+        && (!('commentId' in attachment())
+          || (attachment().commentId is string
+            && attachment().commentId.matches('^[A-Za-z0-9_-]{1,128}$')
+            && commentIsMine()))
         // You attach as yourself or not at all.
         && attachment().uploadedBy == request.auth.uid
         // Every attachment starts unfinished; only the server moves it on.

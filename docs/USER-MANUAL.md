@@ -447,6 +447,14 @@ Tap any card to open the full view.
   The list closes when you click away, and picking a name never loses your place
   in the box.
 
+  **To add a file to a comment**, tap the **paperclip** beside *Comment* and
+  choose it as you would for the card (see *Attachments* below). It waits under
+  the box until you press **Comment**, and the **×** beside it leaves it out
+  again. The comment appears once its files have uploaded, and a comment can be
+  just a file with no words. If an upload fails, your words and files stay in
+  the box to try again. To add or remove files afterwards, edit the comment.
+  Deleting a comment deletes its files too, and asks first.
+
   A robot next to a person's name on a comment or in a card's activity means
   an AI assistant took that action on their behalf.
 
@@ -534,6 +542,8 @@ wrong, remove the file and attach it again.
   not just whoever added it — attaching the wrong thing is an easy mistake and
   shouldn't need chasing someone else. It asks first, and it cannot be undone.
 - Attaching and removing both appear in **Activity**, with who did it.
+- Files added to a **comment** are listed here too, so this list is everything
+  the card holds.
 
 While a file is uploading you'll see a progress bar. If it doesn't finish — you
 lost signal, or closed the app — the file simply isn't added; nothing half-made

@@ -1,7 +1,16 @@
-import { useMemo, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { useMemo, useRef, useState } from 'react';
+import { StyleSheet, View } from 'react-native';
 import { COMMENT_BODY_MAX, mentionsAll, storedLength, type MentionCandidate } from '@sabeel/shared';
-import { addComment, deleteComment, editComment, useComments } from '../comments';
+import {
+  addComment,
+  deleteComment,
+  editComment,
+  newCommentId,
+  useComments,
+  type Comment,
+} from '../comments';
+import { removeAttachment, useAttachments, type Attachment } from '../attachments';
+import { confirmAction } from '../confirm';
 import type { SessionUser } from '../session';
 import type { BoardMemberProfile } from '../boards';
 import {
@@ -19,6 +28,9 @@ import { ActivityActor } from './ActivityActor';
 import { RichEditor } from '@sabeel-institute/app-kit/rich-text/ui';
 import { space } from '../theme';
 import { useAction } from '../useAction';
+import { AttachmentRow } from './AttachmentRow';
+import { useCommentFiles } from './useCommentFiles';
+import type { TimedRun } from './useFilePick';
 
 function when(ms: number): string {
   const diff = Date.now() - ms;
@@ -41,52 +53,107 @@ function when(ms: number): string {
  * copy, which is not the situation here.
  *
  * `editing` stays in the parent, so "only one row at a time" is unchanged by
- * this component existing.
+ * this component existing. The write is made here, with its own `busy` and
+ * error, so a failure is said beside the text it left unsaved.
  */
 function CommentEditor({
-  initialBody,
+  cardId,
+  comment,
+  attachments,
   candidates,
   prioritiseUids,
-  busy,
-  onSave,
-  onCancel,
+  user,
+  onDone,
 }: {
-  initialBody: string;
+  cardId: string;
+  comment: Comment;
+  attachments: readonly Attachment[];
   candidates: readonly MentionCandidate[];
   prioritiseUids?: readonly string[];
-  busy: boolean;
-  onSave: (body: string) => void;
-  onCancel: () => void;
+  user: SessionUser;
+  onDone: () => void;
 }) {
-  const [draft, setDraft] = useState(initialBody);
+  const { run, busy, error } = useAction('comments');
+  const files = useCommentFiles({ cardId, commentId: comment.id, attachments, user, run, busy });
+  const [draft, setDraft] = useState(comment.body);
+  // What the editor opens with: the comment, or, after a save whose files
+  // failed, what was typed. Never `draft` itself, which changes on every
+  // keystroke and would read as if the seam were controlled.
+  const [seed, setSeed] = useState(comment.body);
+  const [sending, setSending] = useState(false);
+
+  const save = () => {
+    setSeed(draft);
+    setSending(true);
+    void run(async (untimed) => {
+      try {
+        await files.upload(untimed);
+        await editComment({
+          cardId,
+          commentId: comment.id,
+          body: draft,
+          hasFiles: files.count > 0,
+          candidates,
+          authorUid: comment.authorUid,
+        });
+        onDone();
+      } finally {
+        setSending(false);
+      }
+    });
+  };
 
   return (
     <>
-      {/* Seeded from the PROP, not from `draft`. `RichEditor` seeds once either
-          way, so this is the same behaviour — but the prop is what the initial
-          markdown actually is, and handing it a value that changes on every
-          keystroke invites someone to conclude the seam is controlled. */}
-      <RichEditor
-        initialMarkdown={initialBody}
-        onChangeMarkdown={setDraft}
-        candidates={candidates}
-        prioritiseUids={prioritiseUids}
-        placeholder="Edit your comment — @ to mention someone"
-        testID="comment-edit-editor"
-        minHeight={72}
-      />
+      {sending ? (
+        <SendingText markdown={draft} />
+      ) : (
+        <RichEditor
+          initialMarkdown={seed}
+          onChangeMarkdown={setDraft}
+          candidates={candidates}
+          prioritiseUids={prioritiseUids}
+          placeholder="Edit your comment — @ to mention someone"
+          testID="comment-edit-editor"
+          minHeight={72}
+        />
+      )}
       <CommentLimit draft={draft} verb="save" />
       <Row>
         <Button
           busy={busy}
-          disabled={draft.trim().length === 0 || busy || overLimit(draft)}
+          disabled={(draft.trim().length === 0 && files.count === 0) || busy || overLimit(draft)}
           label="Save"
-          onPress={() => onSave(draft)}
+          onPress={save}
         />
-        <Button label="Cancel" variant="secondary" onPress={onCancel} />
+        <Button label="Cancel" variant="secondary" disabled={busy} onPress={onDone} />
+        <AddFile files={files} busy={busy} />
       </Row>
+      {error ? <Body>{error}</Body> : null}
+      {files.view}
     </>
   );
+}
+
+/**
+ * The words of a comment whose files are uploading, in place of its editor.
+ * Sending can take a while on a phone's connection, and anything typed after
+ * the press would be lost when the comment lands.
+ */
+function SendingText({ markdown }: { markdown: string }) {
+  return markdown.trim() ? <RichText markdown={markdown} /> : null;
+}
+
+/** The paperclip of a comment being written. "Attach a file" is the card's. */
+function AddFile({ files, busy }: { files: ReturnType<typeof useCommentFiles>; busy: boolean }) {
+  return files.pick ? (
+    <IconAction
+      icon="attach-file"
+      label="Add a file to this comment"
+      disabled={busy}
+      onPress={files.pick}
+    />
+  ) : null;
 }
 
 /** Whether a draft is past what the rules accept for a comment. */
@@ -124,22 +191,23 @@ function CommentLimit({ draft, verb }: { draft: string; verb: 'post' | 'save' })
  */
 function CommentComposer({
   cardId,
+  attachments,
   candidates,
   prioritiseUids,
   user,
-  run,
-  busy,
 }: {
   cardId: string;
+  attachments: readonly Attachment[];
   candidates: readonly MentionCandidate[];
   prioritiseUids?: readonly string[];
   user: SessionUser;
-  /** Shared with the list, so errors reach the one banner it renders. The
-   *  optional label is load-bearing: this call site passes `addComment`. */
-  run: (fn: () => Promise<unknown>, label?: string) => void;
-  busy: boolean;
 }) {
+  const { run, busy, error } = useAction('comments');
   const [draft, setDraft] = useState('');
+  // The comment being written, so its files can name it before it is posted.
+  const [commentId, setCommentId] = useState(() => newCommentId(cardId));
+  const files = useCommentFiles({ cardId, commentId, attachments, user, run, busy });
+  const [sending, setSending] = useState(false);
   /**
    * Bumped to remount the composer after a successful post.
    *
@@ -149,56 +217,97 @@ function CommentComposer({
    * `addComment`, so there is nothing to lose.
    */
   const [composerKey, setComposerKey] = useState(0);
+  /** `busy` is state, so two taps in one frame would both post. */
+  const posting = useRef(false);
+
+  const startAfresh = () => {
+    setDraft('');
+    setComposerKey((k) => k + 1);
+    setCommentId(newCommentId(cardId));
+  };
+
+  const postWords = () => {
+    // Clear the box IMMEDIATELY rather than after the server
+    // acknowledges. The write resolves on server ack, which on a phone
+    // can take many seconds — during which the draft sat there, the
+    // button stayed enabled, and nothing indicated progress. It looked
+    // dead, so you tap it again. Firestore applies the write locally
+    // first, so the comment appears on its own.
+    //
+    // The text is restored if the write actually fails, because losing
+    // what someone typed is far worse than a second of uncertainty.
+    const body = draft;
+    startAfresh();
+    return run(async () => {
+      try {
+        await addComment({ cardId, commentId, body, hasFiles: false, candidates, user });
+      } catch (e) {
+        // Restore what they typed, and remount so the box shows it
+        // again — losing it is far worse than a second of uncertainty.
+        setDraft(body);
+        setComposerKey((k) => k + 1);
+        throw e;
+      }
+    }, 'addComment');
+  };
+
+  /** With files the box keeps everything until the comment is posted. */
+  const postWithFiles = () => {
+    setSending(true);
+    return run(async (untimed) => {
+      try {
+        await files.upload(untimed);
+        await addComment({ cardId, commentId, body: draft, hasFiles: true, candidates, user });
+        startAfresh();
+      } finally {
+        setSending(false);
+      }
+    }, 'addComment');
+  };
+
+  const post = () => {
+    if (posting.current) return;
+    posting.current = true;
+    void (files.count > 0 ? postWithFiles() : postWords()).finally(() => {
+      posting.current = false;
+    });
+  };
 
   return (
     <Panel>
-      <RichEditor
-        key={composerKey}
-        initialMarkdown={draft}
-        onChangeMarkdown={setDraft}
-        candidates={candidates}
-        prioritiseUids={prioritiseUids}
-        placeholder="Add a comment — @ to mention someone"
-        testID="comment-editor"
-        minHeight={72}
-      />
+      {sending ? (
+        <SendingText markdown={draft} />
+      ) : (
+        <RichEditor
+          key={composerKey}
+          initialMarkdown={draft}
+          onChangeMarkdown={setDraft}
+          candidates={candidates}
+          prioritiseUids={prioritiseUids}
+          placeholder="Add a comment — @ to mention someone"
+          testID="comment-editor"
+          minHeight={72}
+        />
+      )}
       <CommentLimit draft={draft} verb="post" />
 
       {/* Submit sits DIRECTLY under the field. The mention hint used to be
           between them, pushing the button ~50dp lower — far enough that the
           keyboard covered it while the field itself stayed clear, so there was
           nothing to scroll and no way to reach Comment without dismissing the
-          keyboard. The hint is guidance, not a step, so it reads fine after. */}
-      <Button
-        label="Comment"
-        disabled={draft.trim().length === 0 || busy || overLimit(draft)}
-        busy={busy}
-        onPress={() => {
-          // Clear the box IMMEDIATELY rather than after the server
-          // acknowledges. `addDoc` resolves on server ack, which on a phone
-          // can take many seconds — during which the draft sat there, the
-          // button stayed enabled, and nothing indicated progress. It looked
-          // dead, so you tap it again. Firestore applies the write locally
-          // first, so the comment appears on its own.
-          //
-          // The text is restored if the write actually fails, because losing
-          // what someone typed is far worse than a second of uncertainty.
-          const body = draft;
-          setDraft('');
-          setComposerKey((k) => k + 1);
-          void run(async () => {
-            try {
-              await addComment({ cardId, body, candidates, user });
-            } catch (e) {
-              // Restore what they typed, and remount so the box shows it
-              // again — losing it is far worse than a second of uncertainty.
-              setDraft(body);
-              setComposerKey((k) => k + 1);
-              throw e;
-            }
-          }, 'addComment');
-        }}
-      />
+          keyboard. The hint is guidance, not a step, so it reads fine after,
+          and the files go below for the same reason. */}
+      <Row>
+        <Button
+          label="Comment"
+          disabled={(draft.trim().length === 0 && files.count === 0) || busy || overLimit(draft)}
+          busy={busy}
+          onPress={post}
+        />
+        <AddFile files={files} busy={busy} />
+      </Row>
+      {error ? <Body>{error}</Body> : null}
+      {files.view}
 
       {/* You can only mention people who can open the card, which is board
           members. If you are the only one, say so rather than letting the
@@ -249,6 +358,8 @@ export function Comments({
   user: SessionUser;
 }) {
   const comments = useComments(cardId);
+  // The card's own list, asked again: Firestore serves both from one listener.
+  const attachments = useAttachments(cardId);
   // Which row is open, and nothing about what has been typed into it — the
   // drafts live in the two components below. This is what keeps typing a
   // comment from re-rendering every comment above it.
@@ -285,6 +396,24 @@ export function Comments({
   }
 
   const list = comments.data ?? [];
+  const files = attachments.data ?? [];
+
+  const remove = async (c: Comment) => {
+    const its = files.filter((a) => a.commentId === c.id);
+    const ok = await confirmAction(
+      'Delete this comment?',
+      its.length > 0
+        ? `${its.map((a) => a.name).join(', ')} will be deleted with it, for everyone on this board. This cannot be undone.`
+        : 'It will be deleted for everyone on this board. This cannot be undone.',
+    );
+    if (!ok) return;
+    void run(async () => {
+      // The files first: if one fails the comment is still here to delete
+      // again, where a file outliving its comment would have nothing to say so.
+      for (const a of its) await removeAttachment(cardId, a.id);
+      await deleteComment(cardId, c.id);
+    }, 'deleteComment');
+  };
 
   return (
     <>
@@ -328,7 +457,10 @@ export function Comments({
                       icon="delete-outline"
                       label="Delete comment"
                       danger
-                      onPress={() => run(() => deleteComment(cardId, c.id))}
+                      // Until the files are known, what would go with the
+                      // comment cannot be said.
+                      disabled={busy || attachments.status !== 'ready'}
+                      onPress={() => void remove(c)}
                     />
                   ) : null}
                 </Row>
@@ -337,21 +469,25 @@ export function Comments({
 
             {editing === c.id ? (
               <CommentEditor
-                initialBody={c.body}
+                cardId={cardId}
+                comment={c}
+                attachments={files}
                 candidates={candidates}
                 prioritiseUids={prioritiseUids}
-                busy={busy}
-                onSave={(body) =>
-                  run(async () => {
-                    await editComment({ cardId, commentId: c.id, body, candidates, authorUid: c.authorUid });
-                    setEditing(null);
-                  })
-                }
-                onCancel={() => setEditing(null)}
+                user={user}
+                onDone={() => setEditing(null)}
               />
             ) : (
               <>
-                <RichText markdown={c.body} />
+                {c.body ? <RichText markdown={c.body} /> : null}
+                <CommentFiles
+                  files={files.filter((a) => a.commentId === c.id)}
+                  status={attachments.status}
+                  wordless={!c.body}
+                  cardId={cardId}
+                  run={run}
+                  busy={busy}
+                />
                 {mentionsAll(c.body) ? (
                   <Hint>mentioned everyone on the board</Hint>
                 ) : c.mentionUids.length > 0 ? (
@@ -368,13 +504,51 @@ export function Comments({
 
       <CommentComposer
         cardId={cardId}
+        attachments={files}
         candidates={candidates}
         prioritiseUids={prioritiseUids}
         user={user}
-        run={run}
-        busy={busy}
       />
     </>
+  );
+}
+
+/**
+ * A posted comment's files. Opened here; removed from the card's list, or by
+ * the author while editing.
+ *
+ * A comment with no words says so when its files are gone or could not be
+ * read, or it would be a name over an empty box.
+ */
+function CommentFiles({
+  files,
+  status,
+  wordless,
+  cardId,
+  run,
+  busy,
+}: {
+  files: readonly Attachment[];
+  status: 'loading' | 'error' | 'ready';
+  wordless: boolean;
+  cardId: string;
+  run: TimedRun;
+  busy: boolean;
+}) {
+  if (files.length > 0) {
+    return (
+      <View testID="comment-files">
+        {files.map((a) => (
+          <AttachmentRow key={a.id} attachment={a} cardId={cardId} run={run} busy={busy} />
+        ))}
+      </View>
+    );
+  }
+  if (!wordless || status === 'loading') return null;
+  return (
+    <Hint>
+      {status === 'error' ? 'This comment’s file could not be loaded.' : 'The file on this comment was removed.'}
+    </Hint>
   );
 }
 

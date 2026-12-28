@@ -1,10 +1,10 @@
 import {
-  addDoc,
   collection,
   deleteDoc,
   doc,
   orderBy,
   query,
+  setDoc,
   updateDoc,
 } from 'firebase/firestore';
 import { commentMentions, newCommentDoc, type CommentDoc, type MentionCandidate } from '@sabeel/shared';
@@ -42,6 +42,14 @@ export function useComments(cardId: string) {
 }
 
 /**
+ * The id a comment will have, minted before it is posted: its files upload
+ * first, and each names the comment it is on.
+ */
+export function newCommentId(cardId: string): string {
+  return doc(commentsRef(cardId)).id;
+}
+
+/**
  * Mentions are resolved on the CLIENT and stored alongside the text.
  *
  * Rules then check that every mentioned uid is a board member, so a mention can
@@ -51,15 +59,18 @@ export function useComments(cardId: string) {
  */
 export async function addComment(params: {
   cardId: string;
+  commentId: string;
   body: string;
+  /** A comment may have no words when it has files. */
+  hasFiles: boolean;
   candidates: readonly MentionCandidate[];
   user: SessionUser;
 }): Promise<void> {
   const body = params.body.trim();
-  if (!body) return;
+  if (!body && !params.hasFiles) return;
 
-  await addDoc(
-    commentsRef(params.cardId),
+  await setDoc(
+    commentRef(params.cardId, params.commentId),
     newCommentDoc({ authorUid: params.user.uid, body, candidates: params.candidates, now: Date.now() }),
   );
 }
@@ -77,12 +88,13 @@ export async function editComment(params: {
   cardId: string;
   commentId: string;
   body: string;
+  hasFiles: boolean;
   candidates: readonly MentionCandidate[];
   /** The comment's author, left out of its mentions as on adding. */
   authorUid: string;
 }): Promise<void> {
   const body = params.body.trim();
-  if (!body) return;
+  if (!body && !params.hasFiles) return;
 
   await updateDoc(commentRef(params.cardId, params.commentId), {
     body,

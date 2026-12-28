@@ -172,6 +172,7 @@
               "type": "boolean"
             },
             "attachments": {
+              "description": "The files; comment_id names the comment a file was added to",
               "type": "boolean"
             }
           }
@@ -1167,7 +1168,7 @@
   },
   {
     "name": "comment",
-    "description": "Post a comment, or edit your own comment by passing comment_id. @mentions work as in the app: @handle, or @all for everyone on the board.",
+    "description": "Post a comment, or edit your own comment by passing comment_id. @mentions work as in the app: @handle, or @all for everyone on the board. Give text, attachments or both. On an edit, attachments are added to the comment, and leaving text out keeps its words.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -1184,11 +1185,41 @@
         "comment_id": {
           "type": "string",
           "pattern": "^[A-Za-z0-9_-]{1,128}$"
+        },
+        "attachments": {
+          "minItems": 1,
+          "maxItems": 10,
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "name": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              },
+              "size_bytes": {
+                "type": "integer",
+                "minimum": 0,
+                "maximum": 10485760
+              },
+              "content_type": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 255
+              }
+            },
+            "required": [
+              "name",
+              "size_bytes"
+            ],
+            "additionalProperties": false
+          },
+          "description": "Files to attach. Returns an upload URL and token for each file; send the raw bytes with PUT."
         }
       },
       "required": [
-        "card_id",
-        "text"
+        "card_id"
       ]
     }
   },

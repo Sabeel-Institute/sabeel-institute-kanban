@@ -374,7 +374,7 @@ function buildServer(me: Me, uploadBase: string, capabilities?: ServerCapabiliti
             comments: z.number().int().min(0).max(50).optional().describe('The latest n comments'),
             history: z.number().int().min(0).max(50).optional().describe('The latest n history lines'),
             subtasks: z.boolean().optional(),
-            attachments: z.boolean().optional(),
+            attachments: z.boolean().optional().describe('The files; comment_id names the comment a file was added to'),
           })
           .optional(),
         limit: z.number().int().min(1).max(200).optional().describe('Default 50'),
@@ -474,7 +474,7 @@ function buildServer(me: Me, uploadBase: string, capabilities?: ServerCapabiliti
             }
             if (inc.attachments) {
               const as = await getDocs(collection(fs, 'cards', s.id, 'attachments'));
-              extra.attachments = as.docs.map((d) => ({ id: d.id, ...d.data() as AttachmentDoc })).filter((a) => a.status === 'ready').map((a) => ({ id: a.id, name: a.name, type: a.contentType, size_bytes: a.sizeBytes }));
+              extra.attachments = as.docs.map((d) => ({ id: d.id, ...d.data() as AttachmentDoc })).filter((a) => a.status === 'ready').map((a) => ({ id: a.id, name: a.name, type: a.contentType, size_bytes: a.sizeBytes, comment_id: a.commentId }));
             }
             return { ...row, ...extra };
           }),
