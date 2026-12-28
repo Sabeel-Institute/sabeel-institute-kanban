@@ -48,12 +48,17 @@ const SWEEP_TIMEOUT_SECONDS = 300;
  * the card trigger, the subtask mirror onto a parent, the attachment
  * callables. Keyed by the entry's own id, so a retried trigger writes the
  * same key again rather than adding the change twice.
+ *
+ * Except a comment's files. Posting the comment told the followers at once
+ * (onCommentNotify), and a second notice for the file on it would be the same
+ * news twice; a file added or removed later is an edit to the comment, which
+ * tells nobody either.
  */
 export const onActivityNotice = onDocumentCreated(
   { document: 'cards/{cardId}/activity/{activityId}', secrets: [sentryDsn] },
   guardedEvent(async (event) => {
     const d = event.data?.data();
-    if (!d) return;
+    if (!d || d.commentId) return;
     const entry: NoticeEntry = {
       type: d.type,
       actorUid: d.actorUid,

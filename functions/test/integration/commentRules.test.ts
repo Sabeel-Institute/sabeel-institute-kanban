@@ -180,12 +180,19 @@ describe('writing comments', () => {
     );
   });
 
-  it('rejects an empty or over-long body', async () => {
-    for (const body of ['', 'x'.repeat(5001)]) {
+  it('rejects an over-long body and one that is not text', async () => {
+    for (const body of ['x'.repeat(5001), null, 7]) {
       await assertFails(
         setDoc(doc(ctx('member1', 'member'), `${CARD}/comments/new3`), comment({ body })),
       );
     }
+  });
+
+  it('takes a comment with no words, posted or edited: it can be just files', async () => {
+    const mine = doc(ctx('member1', 'member'), `${CARD}/comments/new3a`);
+    await assertSucceeds(setDoc(mine, comment({ body: '' })));
+    await assertSucceeds(updateDoc(mine, { body: 'Here it is', editedAt: 2 }));
+    await assertSucceeds(updateDoc(mine, { body: '', editedAt: 3 }));
   });
 
   it('rejects an unknown field on the comment', async () => {

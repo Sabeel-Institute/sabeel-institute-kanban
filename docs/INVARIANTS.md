@@ -112,7 +112,8 @@ disabling the account is the block, by decision.
   breaking it breaks My Work's security model.
 - **Subscribing to a card means hearing about EVERYTHING on it** (Faisal,
   2026-11-02, widening the comments-only subscriptions of 2026-07-28): every
-  comment and every change its history records. The creator starts subscribed;
+  comment and every change its history records (a comment's files count as the
+  comment, § Attachments). The creator starts subscribed;
   assignees hear the same without being written into `subscriberUids`. What
   keeps that from being noise is the BURST: change notices collect in
   `pendingNotices/{cardId}` and go out once the card has been quiet for two
@@ -326,6 +327,27 @@ minted by a callable that repeats the membership check. Never
 `getDownloadURL()` — its token never expires, so anyone who saw a link would keep
 access after leaving a board. Clients cannot update or delete an attachment: a
 client delete would strand the bytes, and a delete trigger cannot name who did it.
+
+**A comment's file is a card's file that names its comment** (Faisal,
+2026-12-28): `commentId` on the attachment document, set when it is created and
+never moved. The comment stores nothing about files, so the two cannot
+disagree, and everything above holds for it unchanged: the card's list and
+count include it, anyone on the board may remove it, it moves with the card.
+- **The files land first, then the comment is posted**, under an id minted
+  before either. So nobody is told of a file that is not there, and a failed
+  upload leaves the words and the files in the box. A file may therefore name a
+  comment that does not exist: it is an ordinary file on the card.
+- The rules refuse a file that names someone else's comment.
+- **A comment may have no words.** Rules cannot count files, so refusing one
+  with neither is the app's and the `comment` tool's.
+- **Deleting a comment in the app deletes its files**, through
+  `deleteAttachment`, so the history names who did it; the confirmation names
+  the files. The files go first, so a failure leaves the comment to delete
+  again.
+- **They join no change notice.** The comment already told its followers, so
+  their history lines carry `commentId` and `onActivityNotice` passes them
+  over. A file added by editing a comment tells nobody, as an edit's words do
+  not.
 
 **Two accepted residuals, both measured, neither a bug to re-fix.** A signed URL
 already handed out keeps working for up to an hour after someone is removed from

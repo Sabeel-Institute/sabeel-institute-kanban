@@ -278,7 +278,7 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
       });
       return { ...cardAnswer({ id: ref.id, title: f.title, columnId: column.id, laneId: lane }, dest), added: ref.id };
     });
-    return writeResult(await withAttachments(base, me, saved, f.attachments));
+    return writeResult(await withAttachments(base, me, saved, { cardId: saved.id }, f.attachments));
   }));
 
   server.registerTool('update_card', {
@@ -328,7 +328,7 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
       });
     });
     if (saved.length > 1) return writeResult({ cards: saved });
-    return writeResult(await withAttachments(base, me, saved[0], f.attachments));
+    return writeResult(await withAttachments(base, me, saved[0], { cardId: saved[0].id }, f.attachments));
   }));
 
   server.registerTool('move_cards', {
@@ -384,10 +384,15 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
   }));
 
   server.registerTool('comment', {
-    description: 'Post a comment, or edit your own comment by passing comment_id. @mentions work as in the app: @handle, or @all for everyone on the board.',
-    inputSchema: z.object({ card_id: docId, text: word.max(COMMENT_BODY_MAX).describe(RICH_TEXT_HELP), comment_id: docId.optional() }),
+    description: 'Post a comment, or edit your own comment by passing comment_id. @mentions work as in the app: @handle, or @all for everyone on the board. Give text, attachments or both. On an edit, attachments are added to the comment, and leaving text out keeps its words.',
+    inputSchema: z.object({
+      card_id: docId, text: word.max(COMMENT_BODY_MAX).describe(RICH_TEXT_HELP).optional(), comment_id: docId.optional(),
+      attachments: attachmentInputs.optional(),
+    }),
   }, (f) => run(async (fs) => {
+    if (f.text === undefined && !f.attachments) throw new Error('Give the comment text, attachments or both.');
     const asStored = (before = '') => {
+      if (f.text === undefined) return before;
       const converted = agentRichText(f.text, COMMENT_BODY_MAX, 'comment', before);
       if (!converted) throw new Error('The comment has no words left once its markup is removed.');
       return converted;
@@ -412,6 +417,7 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
       return current;
     };
     const card = await (f.comment_id ? runTransaction(fs, write) : makeOnce(fs, ref, write));
-    return writeResult({ commented: ref.id, on: card.title, url: cardLink(card.id), edited: !!f.comment_id });
+    const saved = { commented: ref.id, on: card.title, url: cardLink(card.id), edited: !!f.comment_id };
+    return writeResult(await withAttachments(base, me, saved, { cardId: card.id, commentId: ref.id }, f.attachments));
   }));
 }

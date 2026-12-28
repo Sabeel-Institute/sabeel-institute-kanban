@@ -368,6 +368,10 @@ export interface CommentDoc {
   authorName?: string;
   /** The original comment was posted through the MCP server. */
   via?: 'agent';
+  /**
+   * Empty only on a comment that is just files. Which files are a comment's is
+   * said on the file (`AttachmentDoc.commentId`), never here.
+   */
   body: string;
   mentionUids: string[];
   createdAt: number;
@@ -391,6 +395,13 @@ export interface AttachmentDoc {
   uploadedBy: string;
   uploadedAt: number;
   status: 'uploading' | 'ready';
+  /**
+   * The comment this file was added to. It is still a file on the card, in the
+   * card's list and its count; the comment draws it as well. Set when the
+   * record is made and never moved. The file is uploaded BEFORE its comment is
+   * posted, so the comment may not exist yet, or ever.
+   */
+  commentId?: string;
   /**
    * Read from the object by `finalizeAttachment`, never claimed by the client —
    * which is why it is absent while the upload is still in flight, and why the
@@ -590,6 +601,11 @@ export interface ActivityDoc {
   at: number;
   from?: string;
   to?: string;
+  /**
+   * On `attached` and `detached`: the file was a comment's. Its followers hear
+   * about the comment, so the entry joins no change notice (notices.ts).
+   */
+  commentId?: string;
 }
 
 /** Trigger-written. The client may only flip `read`. */

@@ -58,7 +58,14 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now**: nothing.
+**Owed now**, for files on comments:
+
+- Films: *Comments and mentions* (the paperclip beside *Comment*, a file on a
+  posted comment) and *Attachments* (the card's list holds a comment's files).
+- Manual pictures: those that show a card's comment box.
+- **Deploy the rules and functions before any client**: the old rules refuse a
+  comment with no words. An older app shows such a comment empty, and deletes
+  a comment without its files, which stay on the card.
 
 Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not

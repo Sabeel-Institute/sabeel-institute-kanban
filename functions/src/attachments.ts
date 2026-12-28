@@ -241,6 +241,7 @@ export async function applyFinalizeAttachment(
       type: 'attached',
       actorUid: won.data.uploadedBy || actorUid,
       to: name,
+      ...(won.data.commentId ? { commentId: won.data.commentId } : {}),
       ...(isMcpAttachmentId(attachmentId) ? { via: 'agent' } : {}),
     });
     // Usage counters, in the SAME winner-only branch and for the same reason.
@@ -333,7 +334,12 @@ export async function applyDeleteAttachment(
   // An upload that never finished was never an attachment anyone saw, so
   // rolling one back is not a removal worth recording.
   if (removed.data.status === 'ready') {
-    await recordActivity(cardId, { type: 'detached', actorUid, from: removed.data.name });
+    await recordActivity(cardId, {
+      type: 'detached',
+      actorUid,
+      from: removed.data.name,
+      ...(removed.data.commentId ? { commentId: removed.data.commentId } : {}),
+    });
     // Only READY files were ever counted, so only they are subtracted. Rolling
     // back a half-finished upload must not push the badge negative.
     // Same branch, same reason — and it is what keeps the stored-bytes total

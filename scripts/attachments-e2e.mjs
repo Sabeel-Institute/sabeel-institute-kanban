@@ -60,20 +60,38 @@ function grantAdmin(email) {
  * `rename` types a new BASE name. The extension is deliberately not in the
  * field, so a rename cannot make a file unopenable.
  */
-async function attach(page, file, { rename } = {}) {
+async function attach(page, file, { rename, control = 'Attach a file', confirm = 'Upload' } = {}) {
   const chooser = page.waitForEvent('filechooser', { timeout: 20000 });
-  await page.getByRole('button', { name: 'Attach a file' }).click();
+  await page.getByRole('button', { name: control }).first().click();
   // setFiles from memory, so this needs no fixture on disk.
   await (await chooser).setFiles(file);
   const field = page.getByPlaceholder('File name');
   await field.waitFor({ timeout: 20000 });
   if (rename !== undefined) await field.fill(rename);
-  await page.getByRole('button', { name: 'Upload', exact: true }).click();
+  await page.getByRole('button', { name: confirm, exact: true }).click();
   // Wait for the sheet to GO. It covers the whole screen while open, so every
   // later assertion would otherwise race a modal sitting over the row it looks
   // for — and Playwright reports that as a timeout on the wrong element.
   await field.waitFor({ state: 'detached', timeout: 20000 });
 }
+
+/** A file on the comment being written. Nothing uploads until it is posted. */
+const attachToComment = (page, name) =>
+  attach(
+    page,
+    { name, mimeType: 'text/plain', buffer: Buffer.from(`contents of ${name}`) },
+    { control: 'Add a file to this comment', confirm: 'Add' },
+  );
+
+/** Whether `locator` shows within `ms`; the absence checks each follow one that did. */
+const shows = (locator, ms = 20000) =>
+  locator
+    .first()
+    .waitFor({ timeout: ms })
+    .then(() => true)
+    .catch(() => false);
+
+const dialogs = [];
 
 await mkdir(SHOTS, { recursive: true });
 installFailureHook('attachments-e2e');
@@ -86,7 +104,10 @@ try {
   watchPage(page);
   // Removal asks for confirmation; Playwright dismisses dialogs by default, so
   // without this the delete silently does nothing and looks like a dead button.
-  page.on('dialog', (d) => d.accept());
+  page.on('dialog', (d) => {
+    dialogs.push(d.message());
+    void d.accept();
+  });
   page.on('pageerror', (e) => console.error('   page error:', String(e)));
   await page.goto(BASE, { waitUntil: 'networkidle' });
 
@@ -404,6 +425,126 @@ try {
       .catch(() => false),
   );
   await page.screenshot({ path: join(SHOTS, 'attach-removed-light.png'), fullPage: true });
+
+  // ---- Files on a comment -------------------------------------------------
+  // The card's list has a Remove for every file on the card, and a comment's
+  // own row has none, so `Remove x` finds a file in the card's list.
+  {
+    const composer = page.locator('[data-testid="comment-editor"]');
+    const comment = page.getByRole('button', { name: 'Comment', exact: true });
+    const chosen = page.locator('[data-testid="comment-draft-files"]');
+    const posted = page.locator('[data-testid="comment-files"]');
+    const inCardList = (name) => page.getByRole('button', { name: `Remove ${name}` });
+
+    check('an empty comment cannot be posted', await comment.isDisabled());
+    await attachToComment(page, 'agenda.txt');
+    await attachToComment(page, 'mistake.txt');
+    check('a chosen file shows in the comment box', await shows(chosen.getByText('agenda.txt')));
+    await page.getByRole('button', { name: 'Leave out mistake.txt' }).click();
+    await chosen.getByText('mistake.txt').waitFor({ state: 'detached', timeout: 10000 });
+    check('a chosen file can be left out again', await chosen.getByText('agenda.txt').isVisible());
+    check('choosing one uploads nothing', (await inCardList('agenda.txt').count()) === 0);
+    await page.screenshot({ path: join(SHOTS, 'comment-file-chosen.png'), fullPage: true });
+
+    // A confirmation that fails: the box keeps the words and the file.
+    await composer.click();
+    await page.keyboard.type('The agenda for Thursday');
+    await page.route('**/finalizeAttachment', (r) => r.abort());
+    await comment.click();
+    await composer.waitFor({ state: 'detached', timeout: 10000 });
+    await composer.waitFor({ timeout: 40000 });
+    await page.unroute('**/finalizeAttachment');
+    check(
+      'a failed upload posts nothing and keeps the words and the file in the box',
+      (await composer.innerText()).includes('The agenda for Thursday') &&
+        (await chosen.getByText('agenda.txt').isVisible()) &&
+        (await posted.count()) === 0,
+    );
+    await page.screenshot({ path: join(SHOTS, 'comment-file-failed.png'), fullPage: true });
+
+    // Held at the confirmation: the comment waits for its file.
+    await page.route('**/finalizeAttachment', async (r) => {
+      await new Promise((res) => setTimeout(res, 5000));
+      await r.continue();
+    });
+    await comment.click();
+    check('the box shows the upload', await shows(chosen.getByText(/Finishing/)));
+    check(
+      'the comment is not posted before its file has landed',
+      (await posted.count()) === 0 && (await shows(page.getByText('No comments yet.'), 1000)),
+    );
+    await page.screenshot({ path: join(SHOTS, 'comment-file-uploading.png'), fullPage: true });
+    check('then it is posted with the file', await shows(posted.getByText('agenda.txt')));
+    await page.unroute('**/finalizeAttachment');
+    check('the file is in the card’s list too', await shows(inCardList('agenda.txt')));
+    await chosen.waitFor({ state: 'detached', timeout: 10000 });
+    check('and the box is empty again', !(await composer.innerText()).includes('agenda'));
+
+    {
+      const popup = page.waitForEvent('popup', { timeout: 20000 });
+      await posted.getByRole('button', { name: 'Open agenda.txt' }).click();
+      const tab = await popup.catch(() => null);
+      check('a file opens from the comment', tab !== null);
+      if (tab) {
+        watchPage(tab, 'popup-comment-file');
+        // Closed only once it has gone somewhere: see the count above.
+        await tab.waitForURL((u) => String(u) !== 'about:blank', { timeout: 20000 }).catch(() => {});
+        await tab.close();
+      }
+    }
+
+    // No words at all.
+    await attachToComment(page, 'photo.txt');
+    await comment.click();
+    check('a comment can be just a file', await shows(posted.getByText('photo.txt')));
+    await page.screenshot({ path: join(SHOTS, 'comment-files-posted.png'), fullPage: true });
+
+    // The heading's figure is the server's, a moment behind the comments.
+    check('both comments are counted', await shows(page.getByText('Comments (2)', { exact: true }), 40000));
+
+    // Editing: the first comment gains a file, and keeps the one it had.
+    await page.getByRole('button', { name: 'Edit comment' }).first().click();
+    await page.locator('[data-testid="comment-edit-editor"]').waitFor({ timeout: 15000 });
+    await attach(
+      page,
+      { name: 'minutes.txt', mimeType: 'text/plain', buffer: Buffer.from('minutes') },
+      { control: 'Add a file to this comment', confirm: 'Add' },
+    );
+    await page.screenshot({ path: join(SHOTS, 'comment-file-editing.png'), fullPage: true });
+    await page.getByRole('button', { name: 'Save', exact: true }).click();
+    check(
+      'editing a comment adds a file to it',
+      (await shows(posted.first().getByText('minutes.txt'))) &&
+        (await posted.first().getByText('agenda.txt').isVisible()),
+    );
+
+    // Its only file, removed from the card's list, leaves words saying so.
+    await inCardList('photo.txt').click();
+    check(
+      'a comment that was just a file says the file was removed',
+      await shows(page.getByText('The file on this comment was removed.')),
+    );
+
+    // Deleting a comment takes its files, and says which.
+    dialogs.length = 0;
+    await page.getByRole('button', { name: 'Delete comment' }).first().click();
+    await inCardList('minutes.txt').waitFor({ state: 'detached', timeout: 25000 });
+    check(
+      'deleting a comment names its files and deletes them',
+      /agenda\.txt, minutes\.txt will be deleted with it/.test(dialogs.join('|')) &&
+        (await inCardList('agenda.txt').count()) === 0 &&
+        (await inCardList('diagram.png').count()) === 1,
+      dialogs.join(' | '),
+    );
+    await page.getByText('The agenda for Thursday').waitFor({ state: 'detached', timeout: 15000 });
+    check('and the comment is gone', true);
+
+    // The state a phone is looked at in, below.
+    await attachToComment(page, 'agenda-with-a-name-long-enough-to-need-cutting-on-a-phone.txt');
+    await comment.click();
+    await posted.getByText(/agenda-with/).waitFor({ timeout: 40000 });
+    await attachToComment(page, 'next.txt');
+  }
 
   // ---- Phone width --------------------------------------------------------
   // Every feature ships with a phone design; the section must not blow up the

@@ -95,3 +95,37 @@ name: Attachment pickers
       text: "Attach a file"
       enabled: true
     timeout: 30000
+
+# The comment box's own paperclip, far down the card: the same sheet and
+# pickers, started from inside the comments rather than the card's list.
+- scrollUntilVisible:
+    element: "Add a file to this comment"
+    direction: DOWN
+    centerElement: true
+    timeout: 60000
+- runFlow:
+    file: ci-tools/tap-until.yaml
+    env:
+      TARGET: "Add a file to this comment"
+      EXPECT: "Where from\\?"
+      SECONDS: 15
+- tapOn: "Photo library"
+- extendedWaitUntil:
+    visible: "(Collections|Albums)"
+    timeout: 60000
+- takeScreenshot: attach-03-comment-photo-picker
+- runFlow:
+    when:
+      platform: iOS
+    commands:
+      - tapOn: "(Cancel|Close)"
+- runFlow:
+    when:
+      platform: Android
+    commands:
+      - back
+- extendedWaitUntil:
+    visible:
+      text: "Add a file to this comment"
+      enabled: true
+    timeout: 30000

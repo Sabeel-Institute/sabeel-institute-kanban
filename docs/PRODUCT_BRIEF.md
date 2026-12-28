@@ -223,6 +223,7 @@ cards/{cardId}                                   # TOP-LEVEL collection; keyed t
 
 cards/{cardId}/comments/{commentId}              # under the CARD, so they travel with a move
   authorUid, authorName?, body, mentionUids: [uid, …], createdAt, editedAt?
+  # body may be empty: a comment can be just files, which name IT (commentId below)
   # authorName is stamped by the server once the comment exists; no client
   # writes it, and an edit keeps it (functions/src/names.ts).
 
@@ -251,6 +252,7 @@ pendingNotices/{cardId}                          # a card's changes waiting to b
 cards/{cardId}/attachments/{attachmentId}
   name, contentType, uploadedBy, uploadedAt
   status: uploading|ready
+  commentId?          # the comment it was added to; may not be posted yet
   sizeBytes?          # read from the object by the server, absent until then
   # The DOCUMENT is the upload's authorization: Storage rules cannot read
   # Firestore, so this rules-checked write is the only place board membership
@@ -262,6 +264,14 @@ A card carries an `attachmentCount` of its READY files, maintained by the
 attachment callables, so a board tile can show a paperclip badge without a
 subcollection query per card. It is trigger-owned: rules pin it across a client
 update, exactly as a board's `activeCardCount` is.
+
+**A comment can carry files** (Faisal, 2026-12-28). The comment box has a
+paperclip with the same picker and naming sheet; the chosen files wait in the
+box, upload when Comment is pressed, and the comment is posted once they have
+all landed. It draws them under its words, and the card's Attachments list and
+count include them. A comment can be just a file. Its author adds or removes
+files while editing it; deleting it deletes them. `docs/INVARIANTS.md`
+§ Attachments has the rules this rests on.
 
 Attachments are **10 MB each**, any type, several per card. Objects are
 write-once and unreadable; every download is a short-lived V4 signed URL minted
@@ -1143,7 +1153,8 @@ that applies to them.
 **A change is anything the card's history records:** a column move, an edit to
 the title or description, the due date, priority, labels, someone assigned or
 unassigned, a file attached or detached, a subtask link, archiving and
-restoring. A reorder within a column is not recorded and notifies no one.
+restoring. A file on a comment is the exception: the comment's own
+notification covers it. A reorder within a column is not recorded and notifies no one.
 Notices are worded from the same entries the history shows, so the two cannot
 disagree.
 
@@ -1462,7 +1473,8 @@ Reversible, low-stakes, and not worth a round trip — flag any you dislike:
   work to expose a destroy button for. (Cards are different — they're small, and
   a bad import needs purging.)
 - **Comments are editable by their author, deletable by the author, an owner of
-  the board, or an admin**, with an "edited" marker.
+  the board, or an admin**, with an "edited" marker. Deleting asks first, and
+  names the files that go with it.
 - **`@all` mentions everyone on the board** (Faisal, 2026-11-19, reversing the
   earlier "individuals only"). It is parsed in the app like any handle and
   stored as each member's uid (the author left out), so the rules, the

@@ -37,12 +37,15 @@ import { space } from '../theme';
 export function AttachSheet({
   name,
   sizeBytes,
+  confirmLabel,
   onCancel,
   onConfirm,
 }: {
   /** The picked file's name, or null when nothing is waiting to be named. */
   name: string | null;
   sizeBytes: number;
+  /** What confirming does now: "Upload", or "Add" where the bytes go later. */
+  confirmLabel: string;
   onCancel: () => void;
   /** The full name, extension included. */
   onConfirm: (name: string) => void;
@@ -53,7 +56,12 @@ export function AttachSheet({
           below mounts fresh on each open and the lifecycle IS the reseed. An
           effect putting the name back instead is what emptied the link dialog's
           fields at random — see app-kit's LinkSheet. */}
-      <AttachFields name={name ?? ''} sizeBytes={sizeBytes} onConfirm={onConfirm} />
+      <AttachFields
+        name={name ?? ''}
+        sizeBytes={sizeBytes}
+        confirmLabel={confirmLabel}
+        onConfirm={onConfirm}
+      />
     </Sheet>
   );
 }
@@ -61,10 +69,12 @@ export function AttachSheet({
 function AttachFields({
   name,
   sizeBytes,
+  confirmLabel,
   onConfirm,
 }: {
   name: string;
   sizeBytes: number;
+  confirmLabel: string;
   onConfirm: (name: string) => void;
 }) {
   /**
@@ -130,7 +140,7 @@ function AttachFields({
       {draft.trim().length === 0 ? <Hint>A file needs a name.</Hint> : null}
 
       <Row>
-        <Button label="Upload" disabled={!ok} onPress={confirm} />
+        <Button label={confirmLabel} disabled={!ok} onPress={confirm} />
       </Row>
     </>
   );
