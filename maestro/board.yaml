@@ -198,6 +198,9 @@ name: Board, card, rich text and gestures
 - scrollUntilVisible:
     element: "Back"
     direction: UP
+# Found while the page still glides: a tap on a moving iPhone page only stops it.
+- waitForAnimationToEnd:
+    timeout: 10000
 - tapOn: "Back"
 
 # Selecting a whole comment. A phone draws a comment as ONE text view, because
@@ -242,6 +245,8 @@ name: Board, card, rich text and gestures
 - scrollUntilVisible:
     element: "Back"
     direction: UP
+- waitForAnimationToEnd:
+    timeout: 10000
 - tapOn: "Back"
 
 # Board settings is a list of pages: each row a name, a line of what it holds
