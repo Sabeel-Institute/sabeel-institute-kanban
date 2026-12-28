@@ -472,6 +472,18 @@ the team.
 
 ## Deploy log
 
+### 2026-12-28 — Files on comments, agents in Stats, a weekly email — v0.32.0
+
+- **Files on comments.** The paperclip under the comment box adds files to a comment, with or without words. They are in the card's Attachments too, and deleting the comment deletes them. An AI assistant can add and read them.
+- **Stats counts everything people do.** Edits, moves, comments changed and things deleted all make someone active, and a new Changes measure counts them. Agent reads, Agent writes and Agent actions show what people's AI assistants did, and tapping a bar shows whose.
+- **An admin's AI assistant can read Stats.**
+- **A weekly activity email for admins**, on Monday mornings: last week's figures, who was active by hand and through an assistant, the busiest boards and the overdue cards. On unless turned off in Alerts, the gear, Weekly activity email. The first is sent once a full Sunday to Saturday has been counted.
+- **A long file name wraps in a card's Activity** instead of running off the page.
+- **An unsent comment stays when a browser window is resized** across the width where the menu moves.
+- **A card ticked while a bulk action is on its way stays ticked**, and the bar counts only cards still on the board.
+
+Deploy the rules, then the functions, then the clients. The old rules refuse a comment with no words, an agent's edit of a comment, and any later change to a label or card the new functions marked. The app deletes cards and comments through new callables (`deleteCards`, `deleteComment`), whose invokers are bound by hand before the clients ship. Then run `scripts/backfill-stats.mjs`. No new index or secret.
+
 ### 2026-12-25 — Signing out while offline — v0.31.2
 
 - **Signing out works offline.** On a phone with no connection it never finished; it now takes a moment at most, and the next person on a shared phone does not get the last one's notifications.
