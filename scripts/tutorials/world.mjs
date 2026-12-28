@@ -260,6 +260,7 @@ async function writeStats(uids) {
   const today = todayInOrgTz();
   const actorsFor = (n) => [uids.faisal, uids.sara, uids.omar].slice(0, n);
   const months = new Map();
+  const agentMonths = new Map();
   const boardMonths = new Map(BOARDS.map((b) => [boardId(b.id), new Map()]));
   for (let i = 365; i >= 1; i--) {
     const day = addDays(today, -i);
@@ -273,7 +274,14 @@ async function writeStats(uids) {
     const month = day.slice(0, 7);
     const dd = day.slice(8, 10);
     if (!months.has(month)) months.set(month, {});
-    months.get(month)[dd] = { cardsCreated: created, cardsArchived: archived, comments, filesAdded: busy > 0.75 ? 1 : 0, filesRemoved: 0, actors };
+    months.get(month)[dd] = { cardsCreated: created, cardsArchived: archived, comments, filesAdded: busy > 0.75 ? 1 : 0, filesRemoved: 0, actors, changesBy: Object.fromEntries(actors.map((uid, n) => [uid, Math.ceil((created + archived + comments) / (n + 1)) + 1])) };
+    // Two of the three have an assistant.
+    if (!agentMonths.has(month)) agentMonths.set(month, {});
+    const helped = actors.slice(0, 2);
+    agentMonths.get(month)[dd] = {
+      agentReadsBy: Object.fromEntries(helped.map((uid, n) => [uid, Math.ceil(busy * 12) + 3 - n * 2])),
+      agentWritesBy: Object.fromEntries(helped.map((uid, n) => [uid, Math.ceil(busy * 5) + 1 - n])),
+    };
     // Split exactly, the remainder to the first board, as the triggers' two scopes are.
     const shares = [0.5, 0.3, 0.2];
     let left = { created, archived, comments };
@@ -289,10 +297,11 @@ async function writeStats(uids) {
   }
   const batch = db.batch();
   for (const [month, days] of months) batch.set(db.doc(`stats/_all/months/${month}`), { scope: '_all', month, days });
+  for (const [month, days] of agentMonths) batch.set(db.doc(`stats/_agents/months/${month}`), { scope: '_agents', month, days });
   for (const [boardId, bm] of boardMonths) {
     for (const [month, days] of bm) batch.set(db.doc(`stats/${boardId}/months/${month}`), { scope: boardId, month, days });
   }
-  batch.set(db.doc('stats/_all'), { bytesStored: 18_400_000, filesStored: 23 });
+  batch.set(db.doc('stats/_all'), { bytesStored: 18_400_000, filesStored: 23, countedSince: addDays(today, -365) });
   await batch.commit();
 }
 

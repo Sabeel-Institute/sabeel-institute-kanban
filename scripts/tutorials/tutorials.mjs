@@ -481,6 +481,15 @@ export const TUTORIALS = [
           await t.typeFocused('could you check the totals?');
         },
       },
+      {
+        say: 'You can add a file too. Tap the paperclip, and choose one.',
+        do: async (t) => {
+          await t.chooseFile(t.btn('Add a file to this comment'), QUOTE);
+          await t.replace(t.placeholder('File name'), 'Figures for 2025');
+          await t.tap(t.btn('Add'));
+          await t.waitFor(t.id('comment-draft-files'));
+        },
+      },
       { say: 'Then tap Comment to post it.', do: (t) => t.tap(t.btn('Comment')) },
       {
         say: 'You can always go back and edit your own comments with the pencil.',
@@ -529,7 +538,7 @@ export const TUTORIALS = [
         do: (t) => t.highlight(t.btn(/^Remove Caterer quote/)),
       },
       {
-        say: 'Each file can be up to ten megabytes, and a card can hold as many as you need.',
+        say: 'Files people add to their comments are in this list too. Each one can be up to ten megabytes, and a card can hold as many as you need.',
         do: (t) => t.wait(500),
       },
     ],
@@ -1491,12 +1500,22 @@ export const TUTORIALS = [
         },
       },
       {
-        say: 'And choose what to count: cards created, comments, files, or how many people were active.',
+        say: 'And choose what to count: cards created, comments, files, every change, or how many people were active.',
         do: (t) => t.tap(t.btn(/^Active people filter/)),
+      },
+      {
+        say: "Agent actions counts what people's AI assistants did, what they read and what they changed. Tap a bar, and you'll see whose they were.",
+        do: async (t) => {
+          await t.tap(t.btn(/^Agent actions filter/));
+          await t.tap(t.page.getByLabel(/^[1-9]\d* agent actions/).filter({ visible: true }).last());
+          await t.wait(1500);
+        },
       },
       {
         say: 'Look at all your boards together, or pick just one.',
         do: async (t) => {
+          // Agent actions are always for every board, so picking one would show nothing change.
+          await t.tap(t.btn(/^Cards created filter/));
           await t.tap(t.btn(/^Board filter/));
           await t.tap(t.btn('Fundraising 2026'));
         },
