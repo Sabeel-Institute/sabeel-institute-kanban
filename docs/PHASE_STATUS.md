@@ -58,24 +58,7 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now**, for 0.32.0. The pictures are taken; the rest is at the ship, in
-this order:
-
-1. **The rules, then the functions, then the clients.** The old rules refuse a
-   comment with no words, an agent's edit of a comment, and any later change to
-   a label or a card the new functions marked. Deploy Functions alone does not
-   deploy rules; nor may the rules go back once the functions are out.
-2. **Bind `deleteCards` and `deleteComment`** (`docs/DEPLOY.md`, "A new callable
-   answers 403") before the clients: the app deletes cards and comments
-   through them.
-3. **`scripts/backfill-stats.mjs`**, dry run first. Changes and agent actions
-   count from the deploy; this adds the active people the documents name to
-   earlier days.
-4. **Publish the films.** *Comments and mentions*, *Attachments* and *Stats* are
-   recorded again; the set is not published yet.
-5. **Raise the version floor** last. An older app shows a comment of files alone
-   as empty, deletes a comment and leaves its files on the card, and its deletes
-   and label renames count for nobody.
+**Owed now**: nothing.
 
 Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not
@@ -482,7 +465,7 @@ the team.
 - **An unsent comment stays when a browser window is resized** across the width where the menu moves.
 - **A card ticked while a bulk action is on its way stays ticked**, and the bar counts only cards still on the board.
 
-Deploy the rules, then the functions, then the clients. The old rules refuse a comment with no words, an agent's edit of a comment, and any later change to a label or card the new functions marked. The app deletes cards and comments through new callables (`deleteCards`, `deleteComment`), whose invokers are bound by hand before the clients ship. Then run `scripts/backfill-stats.mjs`. No new index or secret.
+Deploy the rules, then the functions, then the clients. The old rules refuse a comment with no words, an agent's edit of a comment, and any later change to a label or card the new functions marked. The app deletes cards and comments through new callables (`deleteCards`, `deleteComment`), whose invokers are bound by hand before the clients ship. Then run `scripts/backfill-stats.mjs`. No new index or secret. The version floor goes to 0.32.0 after the clients: an older app deletes a comment and leaves its files on the card.
 
 ### 2026-12-25 — Signing out while offline — v0.31.2
 
