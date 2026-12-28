@@ -58,27 +58,24 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now**, for files on comments:
+**Owed now**, for 0.32.0. The pictures are taken; the rest is at the ship, in
+this order:
 
-- Films: *Comments and mentions* (the paperclip beside *Comment*, a file on a
-  posted comment) and *Attachments* (the card's list holds a comment's files).
-- Manual pictures: those that show a card's comment box.
-- **Deploy the rules, then the functions, then the clients.** The old rules refuse
-  a comment with no words, an agent's edit of a comment, and any later change to
-  a label or a card the new functions marked. Deploy Functions alone does not
-  deploy rules; nor may the rules go back once the functions are out. An older app shows such a comment empty, and deletes
-  a comment without its files, which stay on the card.
-
-And for Stats (#231):
-
-- Manual pictures: *Stats* and the selected bar, on a phone and in a browser,
-  now with the Changes and agent measures.
-- **Bind `deleteCards` and `deleteComment` before the clients** (`docs/DEPLOY.md`,
-  "A new callable answers 403"): the app deletes cards and comments through
-  them, and stamps a label it changes. An older app's deletes and label renames
-  work and count for nobody.
-- Changes and agent actions count from the deploy. `scripts/backfill-stats.mjs`
-  adds the active people the documents name to earlier days.
+1. **The rules, then the functions, then the clients.** The old rules refuse a
+   comment with no words, an agent's edit of a comment, and any later change to
+   a label or a card the new functions marked. Deploy Functions alone does not
+   deploy rules; nor may the rules go back once the functions are out.
+2. **Bind `deleteCards` and `deleteComment`** (`docs/DEPLOY.md`, "A new callable
+   answers 403") before the clients: the app deletes cards and comments
+   through them.
+3. **`scripts/backfill-stats.mjs`**, dry run first. Changes and agent actions
+   count from the deploy; this adds the active people the documents name to
+   earlier days.
+4. **Publish the films.** *Comments and mentions*, *Attachments* and *Stats* are
+   recorded again; the set is not published yet.
+5. **Raise the version floor** last. An older app shows a comment of files alone
+   as empty, deletes a comment and leaves its files on the card, and its deletes
+   and label renames count for nobody.
 
 Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not

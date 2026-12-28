@@ -71,9 +71,12 @@ name: Board, card, rich text and gestures
     commands:
       - hideKeyboard
 - tapOn: "Save"
+# The pencil first: the editor shows the same words until its save has landed,
+# and a swipe over it goes nowhere.
 - extendedWaitUntil:
-    visible: "[\\s\\S]*Native notes line[\\s\\S]*"
-    timeout: 15000
+    visible: "Edit notes"
+    timeout: 30000
+- assertVisible: "[\\s\\S]*Native notes line[\\s\\S]*"
 - takeScreenshot: 02c-board-notes-saved
 - swipe:
     direction: LEFT

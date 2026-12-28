@@ -2868,23 +2868,21 @@ try {
     // published by hand, so a film added to HELP_VIDEOS is a promise this
     // check holds main to: publish it before merging, and no build from main
     // can offer a film that will not play.
+    const filmFiles = [
+      ...HELP_VIDEOS.flatMap((v) =>
+        HELP_VARIANTS.flatMap((variant) => ['video', 'captions'].map((kind) => helpFilmUrl(v.id, variant, kind)))),
+      ...AGENT_FILMS.map((f) => agentFilmUrl(f.id)),
+    ];
+    // Unreachable is said so, apart from absent: a network failure in CI is not
+    // a film missing from the site. A dropped connection is tried twice more
+    // (#240); an answer, whatever it is, is taken the first time.
     const missingFilms = [];
-    for (const v of HELP_VIDEOS) {
-      for (const variant of HELP_VARIANTS) {
-        for (const kind of ['video', 'captions']) {
-          const url = helpFilmUrl(v.id, variant, kind);
-          // Unreachable is said so, apart from absent: a network failure in CI
-          // is not a film missing from the site.
-          const res = await fetch(url, { method: 'HEAD' }).catch((e) => String(e));
-          const path = url.slice(HELP_FILMS_ORIGIN.length);
-          if (typeof res === 'string') missingFilms.push(`${path} (unreachable: ${res})`);
-          else if (!res.ok || Number(res.headers.get('content-length') ?? '1') === 0) missingFilms.push(`${path} (${res.status})`);
-        }
+    for (const url of filmFiles) {
+      let res = '';
+      for (let tries = 0; typeof res === 'string' && tries < 3; tries += 1) {
+        if (tries > 0) await new Promise((done) => setTimeout(done, 2000));
+        res = await fetch(url, { method: 'HEAD' }).catch((e) => String(e));
       }
-    }
-    for (const f of AGENT_FILMS) {
-      const url = agentFilmUrl(f.id);
-      const res = await fetch(url, { method: 'HEAD' }).catch((e) => String(e));
       const path = url.slice(HELP_FILMS_ORIGIN.length);
       if (typeof res === 'string') missingFilms.push(`${path} (unreachable: ${res})`);
       else if (!res.ok || Number(res.headers.get('content-length') ?? '1') === 0) missingFilms.push(`${path} (${res.status})`);

@@ -34,6 +34,7 @@ import { chromium } from 'playwright';
 import { mkdir } from 'node:fs/promises';
 import { initializeApp } from 'firebase-admin/app';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
+import { addDays, todayInOrgTz } from '@sabeel/shared';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { RULES_TITLE } from './lib/rules.mjs';
 
@@ -180,7 +181,45 @@ async function enrich() {
     via: 'agent',
   });
 
+  await enrichStats(db);
+
   console.log(`  enriched ${touched} cards (overdue / today / +3d / +5d / +21d) + 1 subtask\n`);
+}
+
+/**
+ * Twelve finished days for Stats, whole-institute figures only: the seed counts
+ * today alone, and one outlined bar teaches nobody what the chart is for.
+ * Today stays as the seed counted it. A weekend is quiet.
+ */
+async function enrichStats(db) {
+  const who = ['faisal', 'sara', 'omar'].map((name) => `${name}@oursabeel.com`);
+  const found = await db.collection('users').where('email', 'in', who).get();
+  const [faisal, sara, omar] = who.map((email) => found.docs.find((d) => d.data().email === email)?.id);
+  if (!faisal || !sara || !omar) throw new Error('a dev account is missing, so Stats has nobody to show');
+  const today = todayInOrgTz();
+  const all = {};
+  const agents = {};
+  for (let back = 12; back >= 1; back--) {
+    const date = addDays(today, -back);
+    const [month, dd] = [date.slice(0, 7), date.slice(8)];
+    if ([0, 6].includes(new Date(`${date}T12:00:00Z`).getUTCDay())) continue;
+    (all[month] ??= {})[dd] = {
+      cardsCreated: 2 + ((back * 5) % 7),
+      comments: 3 + ((back * 3) % 6),
+      actors: [faisal, sara, omar],
+      changesBy: { [faisal]: 9 + ((back * 7) % 8), [sara]: 6 + ((back * 5) % 7), [omar]: 2 + (back % 4) },
+    };
+    (agents[month] ??= {})[dd] = {
+      agentReadsBy: { [faisal]: 8 + ((back * 5) % 9), [sara]: 3 + (back % 5) },
+      agentWritesBy: { [faisal]: 3 + (back % 4), [sara]: 1 + (back % 3) },
+    };
+  }
+  for (const [scope, months] of [['_all', all], ['_agents', agents]]) {
+    for (const [month, days] of Object.entries(months)) {
+      await db.doc(`stats/${scope}/months/${month}`).set({ scope, month, days }, { merge: true });
+    }
+  }
+  await db.doc('stats/_all').set({ countedSince: addDays(today, -12) }, { merge: true });
 }
 
 await enrich();
@@ -516,18 +555,17 @@ const SHOTS = {
     await p.waitForTimeout(600);
   },
   // The breakdown only exists while a bar is SELECTED, so it needs its own
-  // shot. The seed can leave a quiet chart with nothing to tap, in which case
-  // this photographs the chart alone rather than failing the whole run.
+  // shot: agent actions, the one measure whose bar holds two counts.
   statsDetail: async (p) => {
     await nav(p, 'Boards');
     await p.getByRole('button', { name: 'More' }).click();
     await p.getByRole('button', { name: 'Stats' }).click();
-    await p.getByText('in this period', { exact: false }).first().waitFor({ timeout: 30000 });
-    const bar = p.getByLabel(/^[1-9]\d* cards created, /).first();
-    if (await bar.isVisible().catch(() => false)) {
-      await bar.click();
-      await p.waitForTimeout(1200);
-    }
+    await p.getByRole('button', { name: /^Agent actions filter/ }).click();
+    await p.getByLabel(/^[1-9]\d* agent actions/).last().click();
+    const people = p.getByText(/^By person/);
+    await people.waitFor({ timeout: 30000 });
+    await people.scrollIntoViewIfNeeded();
+    await p.waitForTimeout(1200);
   },
 };
 

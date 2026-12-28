@@ -1283,8 +1283,8 @@ total size held across all attachments.
 ### Tap a bar to see what is behind it
 
 <div class="pair">
-  <figure class="ph"><img src="manual/img/statsDetail-phone.png" alt="A selected bar broken down by board on a phone"><figcaption>On a phone</figcaption></figure>
-  <figure class="wd"><img src="manual/img/statsDetail-wide.png" alt="A selected bar broken down by board"><figcaption>In a browser</figcaption></figure>
+  <figure class="ph"><img src="manual/img/statsDetail-phone.png" alt="Agent actions on a phone, with a bar selected and each person's reads and writes under it"><figcaption>On a phone</figcaption></figure>
+  <figure class="wd"><img src="manual/img/statsDetail-wide.png" alt="Agent actions in a browser, with a bar selected and each person's reads and writes under it"><figcaption>In a browser</figcaption></figure>
 </div>
 
 Selecting a bar adds a panel underneath it, and what the panel shows depends on
@@ -1532,6 +1532,23 @@ stay.
 
 The changes you would notice, newest release first. Fixes for things that
 looked or behaved wrong are listed too, so you know a problem you met is gone.
+
+## 0.32.0 — December 2026
+
+- **Files on comments.** The paperclip under the comment box adds files to a
+  comment, with or without words. They are in the card's Attachments too, and
+  deleting the comment deletes them. An AI assistant can add and read them.
+- **Stats counts everything people do**, edits and deletes included, and has new
+  measures: **Changes**, and what people's AI assistants read and changed. Tap a
+  bar to see whose they were. An admin's AI assistant can read Stats.
+- **A weekly activity email for admins**, on Monday mornings. Turn it off in
+  **Alerts → the gear**.
+- **A long file name wraps in a card's Activity** instead of running off the
+  page.
+- **An unsent comment stays when you resize the browser window.** Making the
+  window much narrower or wider used to clear it.
+- **A card ticked while others are being archived or moved stays ticked.** On a
+  slow connection it could lose its tick.
 
 ## 0.31.2 — December 2026
 
