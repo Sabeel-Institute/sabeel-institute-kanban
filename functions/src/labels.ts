@@ -1,10 +1,13 @@
 import './setup';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
-import { guarded, sentryDsn } from './sentry';
+import { onDocumentWritten } from 'firebase-functions/v2/firestore';
+import { guarded, guardedEvent, sentryDsn } from './sentry';
 import { logger } from 'firebase-functions/v2';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
-import { canCurateLabels, canEditBoardLabels, canUseApp } from '@sabeel/shared';
+import { canCurateLabels, canEditBoardLabels, canUseApp, type LabelDoc } from '@sabeel/shared';
 import { actorOf } from './actor';
+import { agentAttribution } from './agentActivity';
+import { recordStat } from './stats';
 
 /**
  * Deleting a label, of either scope.
@@ -131,6 +134,7 @@ export const deleteLabel = onCall({ secrets: [sentryDsn] }, guarded(async (reque
   if (!label.exists) throw new HttpsError('not-found', 'No such label.');
 
   const strippedFromCards = await applyDeleteLabel(labelId, uid);
+  await recordStat((label.get('boardId') as string | undefined) ?? null, Date.now(), {}, uid);
 
   logger.info('Deleted label', {
     labelId,
@@ -193,3 +197,20 @@ export async function applyDeleteLabel(
   await getFirestore().doc(`labels/${labelId}`).delete();
   return swept;
 }
+
+/**
+ * Counts a label made, renamed or recoloured as its author's change. A delete
+ * event does not say who deleted, so `deleteLabel` counts its own.
+ */
+export const onLabelWritten = onDocumentWritten(
+  { document: 'labels/{labelId}', secrets: [sentryDsn] },
+  guardedEvent(async (event) => {
+    const before = event.data?.before?.data() as LabelDoc | undefined;
+    const after = event.data?.after?.data() as LabelDoc | undefined;
+    if (!after) return;
+    // An untouched stamp names an earlier change (an older app sends none).
+    const actorUid = before ? (after.updatedAt !== before.updatedAt ? after.updatedBy : undefined) : after.createdBy;
+    const { via } = agentAttribution(before ?? null, after);
+    if (actorUid) await recordStat(after.boardId ?? null, Date.now(), {}, actorUid, via);
+  }),
+);

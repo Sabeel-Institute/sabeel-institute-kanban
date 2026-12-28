@@ -253,6 +253,7 @@ export async function applyFinalizeAttachment(
       Date.now(),
       { filesAdded: 1, bytesAdded: sizeBytes },
       won.data.uploadedBy || actorUid,
+      isMcpAttachmentId(attachmentId) ? 'agent' : undefined,
     );
     logger.info('attachment finalized', { cardId, attachmentId, actorUid, sizeBytes });
   }

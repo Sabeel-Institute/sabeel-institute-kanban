@@ -67,6 +67,16 @@ to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
   comment with no words. An older app shows such a comment empty, and deletes
   a comment without its files, which stay on the card.
 
+And for Stats (#231):
+
+- Manual pictures: *Stats* and the selected bar, on a phone and in a browser,
+  now with the Changes and agent measures.
+- **Rules and functions before any client**: the app deletes cards and comments
+  through callables, and stamps a label it changes. An older app's deletes and
+  label renames work and count for nobody.
+- Changes and agent actions count from the deploy. `scripts/backfill-stats.mjs`
+  adds the active people the documents name to earlier days.
+
 Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not
 what any of them teaches (Faisal, 2026-12-03).

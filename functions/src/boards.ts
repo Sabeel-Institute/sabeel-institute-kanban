@@ -525,7 +525,7 @@ export async function cloneBoardFor(
   if (made !== null) {
     // Once, for the whole clone: the cards are stamped SYSTEM_ACTOR, which keeps
     // the per-card Stats increments of onCardWritten out of them (boardClone).
-    await recordStat(cloneId, now, { cardsCreated: made }, actor.uid);
+    await recordStat(cloneId, now, { cardsCreated: made }, actor.uid, via);
     logger.info('Cloned board', { from: boardId, to: cloneId, cards: made, actorUid: actor.uid });
   }
   // The name the board HAS, which differs from the one asked for when an

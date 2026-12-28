@@ -34,6 +34,7 @@ The server names the person it acts for ("me") and today's date in Houston. Four
 - `query_boards`: find boards and templates by name. Results include the template flag and board id. Request columns, lanes, members and owners, detail field definitions and values, labels, or card counts as needed.
 - `query_activity`: what happened, newest first: card history, comments and boards' own history, by board, card, person, type, dates, and moves into a column or lane.
 - `query_alerts`: the person's inbox (mentions, replies, assignments), unread first.
+- `query_stats` (admins only): how the kanban is used, as its Stats screen shows it: active people, changes, cards, comments, files and what agents did, by day, week or month, with the people and boards behind each figure.
 - `create_board` starts a blank board. `clone_board` starts from an active board or template and copies its columns, lanes, detail fields with blank values, and unarchived cards and subtasks. The signed-in person is the only initial board member and owner. Institute admins can see every board.
 - `update_board` edits board settings together. Use `list_addable_people` to find people before adding them. `set_board_archived` archives or restores a board.
 - `add_card`, `update_card`, `move_cards`, `copy_cards`, `set_cards_archived`: create, edit, move, copy, archive and restore work. `comment` posts or edits your own comments (`@handle` mentions a person; `@all` mentions the whole board), with files if you pass `attachments`.

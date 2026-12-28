@@ -73,12 +73,14 @@ export const palette = {
   // surface, 4.17:1 on inset. Sage is right for this by the brand's own reading
   // — data is decoration, not identity — so raspberry stays reserved.
   //
-  // Only ONE bar colour: the chart shows one metric at a time. A second tint was
-  // measured and rejected — anything light enough to read as "different" fails
-  // 3:1, and anything that passes sits at 1.29:1 against this one, which is not
-  // a difference anyone can see. The in-progress bucket is drawn OUTLINED
-  // instead.
+  // ONE bar colour for a measure that is one number: a second tint of it is
+  // either under 3:1 or too close to this one to see. The in-progress bucket is
+  // drawn OUTLINED instead.
   chartBar: '#616B59',
+  // What agents did, and nothing else: a blue and a green told apart by hue as
+  // well as lightness, each 3:1 or more on the panel, always beside a legend.
+  chartAgentWrites: '#2F7FC4',
+  chartAgentReads: '#5F9440',
 
   // Priority is a FUNCTIONAL scale, not brand colour: it must read as urgency.
   // With raspberry now plum, these oranges/reds no longer risk reading as it.

@@ -25,6 +25,9 @@ full statement. Rich text and agents: [RICH-TEXT-AND-AGENTS.md](RICH-TEXT-AND-AG
 - **No WIP limits, no card start dates.** Both considered, both declined.
 - **Boards archive, never hard-delete. Cards can be deleted, but only by that
   board's owners and admins** — members archive.
+- **Every write counts as its author's work in Stats**, edits and deletes
+  included: one save, one change. What agents did is counted apart, one for
+  each call that worked. Both are for admins only.
 - **The team is in Houston — `ORG_TIMEZONE` is `America/Chicago`.** It shipped as
   `America/New_York` and nothing surfaced it: due dates are all-day strings, so
   the only symptoms were cards turning overdue an hour early and the due-soon
@@ -340,10 +343,11 @@ count include it, anyone on the board may remove it, it moves with the card.
 - The rules refuse a file that names someone else's comment.
 - **A comment may have no words.** Rules cannot count files, so refusing one
   with neither is the app's and the `comment` tool's.
-- **Deleting a comment in the app deletes its files**, through
-  `deleteAttachment`, so the history names who did it; the confirmation names
-  the files. The files go first, so a failure leaves the comment to delete
-  again.
+- **Deleting a comment deletes its files**, in one callable
+  (`deleteComment`), so the history and Stats name who did it; the
+  confirmation names the files. The files go first, so a failure leaves the
+  comment to delete again. An older app removes them itself and then deletes
+  the comment directly, which the rules still allow.
 - **They join no change notice.** The comment already told its followers, so
   their history lines carry `commentId` and `onActivityNotice` passes them
   over. A file added by editing a comment tells nobody, as an edit's words do

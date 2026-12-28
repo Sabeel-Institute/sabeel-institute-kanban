@@ -89,6 +89,9 @@ const BOARDS = [
   { id: 'stats_b3', name: 'Outreach', share: 0.2 },
 ];
 const months = new Map();
+/** What agents did, in its own scope, and the first day it and changes were counted. */
+const agentMonths = new Map();
+const COUNTED_SINCE = addDays(today, -20);
 /** Per-board month buckets, keyed `boardId`. */
 const boardMonths = new Map(BOARDS.map((b) => [b.id, new Map()]));
 let seededCards = 0;
@@ -130,6 +133,14 @@ for (let i = 364; i >= 0; i--) {
     filesRemoved: busy > 0.95 ? 1 : 0,
     actors,
   };
+  // The first person does the most, so the order of the list is known. `ed`
+  // has a count and no name.
+  const changesBy = Object.fromEntries(PEOPLE.map((uid, n) => [uid, 10 - n]));
+  if (day >= COUNTED_SINCE) {
+    months.get(key)[dd].changesBy = { ...changesBy, ann: changesBy.ann + 1 };
+    if (!agentMonths.has(key)) agentMonths.set(key, {});
+    agentMonths.get(key)[dd] = { agentReadsBy: { ann: 4, bo: 9 }, agentWritesBy: { ann: 7 } };
+  }
   seededCards += created;
 
   /**
@@ -162,6 +173,8 @@ for (let i = 364; i >= 0; i--) {
       // Everyone active org-wide was active on the first board, so the union
       // over boards still matches the org-wide set.
       actors: idx === 0 ? actors : [],
+      // One change a day is an institute label's, which is on no board.
+      ...(idx === 0 && day >= COUNTED_SINCE ? { changesBy } : {}),
     };
   });
 }
@@ -200,7 +213,10 @@ for (const b of BOARDS) {
     createdBy: 'seed',
   });
 }
-await db.doc('stats/_all').set({ bytesStored: 3111887, filesStored: 4 }, { merge: true });
+await db.doc('stats/_all').set({ bytesStored: 3111887, filesStored: 4, countedSince: COUNTED_SINCE }, { merge: true });
+for (const [month, days] of agentMonths) {
+  await db.doc(`stats/_agents/months/${month}`).set({ scope: '_agents', month, days });
+}
 console.log(`  seeded ${months.size} month documents, ${seededCards} cards created`);
 
 // ---- Drive -----------------------------------------------------------------
@@ -961,6 +977,101 @@ try {
         .map(valueAt)
         .join('/')})`,
     );
+  }
+
+  // ---- Changes, and what agents did (issue #231) --------------------------
+  {
+    const SINCE = /^Counted since \d+ [A-Z][a-z]+ \d{4}\.$/;
+    const pick = async (label) => {
+      await page.getByRole('button', { name: `${label} filter, off` }).click();
+      await page.waitForTimeout(500);
+    };
+    /** The rows under the chart, as text, top to bottom. */
+    const person = (name, figure) =>
+      page.evaluate(
+        ([n, f]) =>
+          [...document.querySelectorAll('div')].some(
+            (el) => el.children.length === 2 && el.children[0].textContent === n && el.children[1].textContent === f,
+          ),
+        [name, figure],
+      );
+
+    for (const width of [320, 390, 768, 1280]) {
+      await page.setViewportSize({ width, height: 900 });
+      await pick('Agent actions');
+      await page.getByLabel(/^20 agent actions \(13 reads, 7 writes\), /).last().click();
+      await page.waitForTimeout(500);
+      check(
+        `agents ${width}: people are listed with their count and its split, the most first`,
+        (await person('ANN', '11 (4 reads, 7 writes)')) && (await person('BO', '9 (9 reads, 0 writes)')),
+      );
+      const stack = await page.evaluate(() => {
+        const bars = [...document.querySelectorAll('[data-testid="stats-bar"]')];
+        const both = bars.map((b) => {
+          const r = b.querySelector('[data-testid="stats-part-agentReadsBy"]')?.getBoundingClientRect();
+          const w = b.querySelector('[data-testid="stats-part-agentWritesBy"]')?.getBoundingClientRect();
+          return r && w ? { r: r.height, w: w.height, onTop: w.bottom <= r.top + 0.5, inside: r.left >= b.getBoundingClientRect().left - 0.5 } : null;
+        }).filter(Boolean);
+        return { bars: bars.length, both };
+      });
+      check(
+        `agents ${width}: a bar stacks writes on reads, each its share of the height`,
+        stack.both.length > 0 && stack.both.every((b) => b.onTop && b.inside && Math.abs(b.r / b.w - 13 / 7) < 0.25),
+        JSON.stringify(stack.both.at(-1)),
+      );
+      check(
+        `agents ${width}: a legend names both`,
+        (await page.getByText('Reads', { exact: true }).isVisible()) && (await page.getByText('Writes', { exact: true }).isVisible()),
+      );
+      check(
+        `agents ${width}: the page never scrolls sideways`,
+        await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth),
+      );
+      await page.screenshot({ path: join(SHOTS, `stats-agents-${width}.png`), fullPage: true });
+      await pick('Changes');
+      await page.getByLabel(/^41 changes, /).last().click();
+      await page.getByRole('button', { name: /^Open Fundraising 2026, 40$/ }).waitFor({ timeout: 20000 });
+      check(
+        `changes ${width}: lists people, then boards, then what is on no board`,
+        (await person('ANN', '11')) && (await person('On no listed board', '1')) && (await person('Someone no longer on a board', '6')),
+      );
+      await page.screenshot({ path: join(SHOTS, `stats-changes-${width}.png`), fullPage: true });
+    }
+
+    check('changes say when counting began', await page.getByText(SINCE).isVisible());
+    const drawn = await page.locator('[data-testid="stats-bar"]').count();
+    check('days before it are left out, not drawn as zero', drawn === 21, `${drawn} bars`);
+    await pick('Comments');
+    check('a measure counted all along says nothing about it', !(await page.getByText(SINCE).isVisible()));
+
+    // One board picked: agents' figures stay everybody's, and say so.
+    await page.getByRole('button', { name: /^Board filter, currently/ }).click();
+    await page.getByRole('button', { name: 'Operations' }).click();
+    await page.waitForTimeout(500);
+    await pick('Agent reads');
+    check(
+      'with a board picked, agent figures are still everybody’s and say so',
+      (await page.getByText(/^Across all boards, whichever board is selected above: an agent/).isVisible()) &&
+        (await page.getByLabel(/^13 agent reads, /).count()) > 0,
+    );
+    await page.screenshot({ path: join(SHOTS, 'stats-agents-one-board.png'), fullPage: true });
+    // Nothing recorded for this board: the empty state still says since when.
+    // Making the board above was a change of its own, counted today, so it goes.
+    await db.doc(`stats/stats_b2/months/${today.slice(0, 7)}`).set({ scope: 'stats_b2', month: today.slice(0, 7), days: {} });
+    await pick('Changes');
+    check(
+      'a board nobody changed says so, and since when it was counted',
+      (await page.getByText('Nothing recorded in this period').isVisible()) && (await page.getByText(SINCE).isVisible()),
+    );
+    await page.screenshot({ path: join(SHOTS, 'stats-changes-empty.png'), fullPage: true });
+
+    // The day it ships: one bar.
+    await page.getByRole('button', { name: /^Board filter, currently/ }).click();
+    await page.getByRole('button', { name: 'All boards' }).click();
+    await db.doc('stats/_all').set({ countedSince: today }, { merge: true });
+    await page.waitForTimeout(1200);
+    check('the first day counted draws one bar at most', (await page.locator('[data-testid="stats-bar"]').count()) <= 1);
+    await page.screenshot({ path: join(SHOTS, 'stats-first-day.png'), fullPage: true });
   }
 
   await ctx.close();

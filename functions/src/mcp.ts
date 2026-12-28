@@ -40,6 +40,7 @@ import {
   FIREBASE_WEB_CONFIG,
   NOTES_DOC_ID,
   bucketFor,
+  canViewStats,
   filterCards,
   isFinished,
   lastActivityOf,
@@ -58,6 +59,8 @@ import { appUrl, boardLink, cardLink, RICH_TEXT_HELP, type McpActor, type WriteB
 import { registerBoardWrites } from './mcpBoardTools';
 import { registerCardWrites } from './mcpCardTools';
 import { registerAttachmentTools } from './mcpAttachmentTools';
+import { registerStatsTool } from './mcpStatsTools';
+import { recordAgentCall } from './stats';
 import { mcpAccount } from './mcpAccess';
 import { signIn } from './mcpSignIn';
 import { answerInItsVersion } from './mcpVersions';
@@ -316,6 +319,30 @@ function nameFor(value: unknown, board: Board, people: Map<string, { name: strin
 const day = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, 'YYYY-MM-DD');
 const names = z.union([z.string(), z.array(z.string())]).transform((v) => (Array.isArray(v) ? v : [v]));
 
+/** The tools that change nothing; every other one is a write. */
+const READ_TOOLS = new Set([
+  'query_cards', 'query_boards', 'query_activity', 'query_alerts', 'query_stats', 'list_addable_people', 'get_attachment_url',
+]);
+
+/** Whether a call reads or writes: a move or copy that only previews changes nothing. */
+const callKind = (tool: string, input: unknown): 'read' | 'write' =>
+  READ_TOOLS.has(tool) || (input as { preview?: boolean } | undefined)?.preview === true ? 'read' : 'write';
+
+/**
+ * Count every call that succeeds, for Stats, at the one place each tool passes
+ * through. Awaited: an instance may stop the moment it has answered.
+ */
+function countCalls(server: McpServer, uid: string): void {
+  type Handler = (input: unknown, context: unknown) => Promise<{ isError?: boolean }>;
+  const register = server.registerTool.bind(server) as (name: string, config: unknown, handler: Handler) => unknown;
+  server.registerTool = ((name: string, config: unknown, handler: Handler) =>
+    register(name, config, async (input, context) => {
+      const said = await handler(input, context);
+      if (!said.isError) await recordAgentCall(uid, callKind(name, input));
+      return said;
+    })) as typeof server.registerTool;
+}
+
 function buildServer(me: Me, uploadBase: string, capabilities?: ServerCapabilities): McpServer {
   const today = todayInOrgTz();
   const server = new library.McpServer(
@@ -335,6 +362,7 @@ function buildServer(me: Me, uploadBase: string, capabilities?: ServerCapabiliti
       ].join('\n'),
     },
   );
+  countCalls(server, me.uid);
   const run = <T>(fn: (fs: Firestore) => Promise<T>) =>
     asPerson(me)
       .then(fn)
@@ -710,6 +738,7 @@ function buildServer(me: Me, uploadBase: string, capabilities?: ServerCapabiliti
   registerBoardWrites(writes);
   registerCardWrites(writes, uploadBase);
   registerAttachmentTools(writes, uploadBase);
+  if (canViewStats(me)) registerStatsTool(writes, (fs) => visibleBoards(fs, me, null), pickBoards);
 
   return server;
 }

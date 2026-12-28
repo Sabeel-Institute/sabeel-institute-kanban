@@ -3,7 +3,6 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -14,6 +13,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import {
   compareRank,
   needsRerank,
@@ -30,7 +30,7 @@ import {
   reopenCandidates,
   type ParentState,
 } from '@sabeel/shared';
-import { db } from './firebase';
+import { db, functions } from './firebase';
 import { useLiveDoc, useLiveQuery } from './liveQuery';
 import type { SessionUser } from './session';
 
@@ -402,8 +402,9 @@ export async function restoreCard(
   return { movedTo: target.name };
 }
 
+/** Delete a card for good, by the server, which records who did (functions/src/deletes.ts). */
 export async function deleteCard(cardId: string): Promise<void> {
-  await deleteDoc(cardRef(cardId));
+  await httpsCallable(functions, 'deleteCard')({ cardId });
 }
 
 // ---- Bulk actions ---------------------------------------------------------

@@ -20,6 +20,10 @@ people's agents connect to.
   agents run. Roll forward from a release that added a version, not back: an
   agent settled on it has its calls refused by code that does not know it,
   until its person starts a new conversation.
+- **Every tool call that works is counted for Stats** as a read or a write
+  (`countCalls` in `functions/src/mcp.ts`). A tool that only reads goes in
+  `READ_TOOLS`; every other one is a write, except a call with `preview:true`.
+- **`query_stats` is offered to admins alone**, and held by `mcpStatsTool.json`.
 - **A tool's name, inputs and description are held by
   `functions/test/integration/mcpTools.json`.** A ChatGPT workspace shows the
   tools as its administrator last accepted them, so a change waits there for a

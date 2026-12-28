@@ -82,7 +82,7 @@ export function LabelManager({
     }
     // Closes only once the write lands, so a refused rename keeps its text.
     return run(async () => {
-      await updateLabel(label.id, { name });
+      await updateLabel(label.id, { name }, user);
       setRenaming(null);
     });
   }
@@ -146,7 +146,7 @@ export function LabelManager({
                           (LABEL_COLORS.indexOf(l.color as (typeof LABEL_COLORS)[number]) + 1) %
                             LABEL_COLORS.length
                         ],
-                    }),
+                    }, user),
                   )
                 }
               />

@@ -5,6 +5,8 @@ import {
   bucketStart,
   monthKeysBetween,
   monthsBack,
+  partsBetween,
+  peopleBetween,
   startOfMonth,
   startOfWeek,
   toDailySeries,
@@ -239,8 +241,12 @@ describe('STATS_METRICS', () => {
       'cardsArchived',
       'comments',
       'activePeople',
+      'changes',
       'filesAdded',
       'filesRemoved',
+      'agentReads',
+      'agentWrites',
+      'agentActions',
     ]);
   });
 });
@@ -295,5 +301,50 @@ describe('actorsBetween / valueBetween', () => {
         }
       }
     }
+  });
+});
+
+describe('measures counted per person', () => {
+  const months: StatsMonthDoc[] = [
+    {
+      scope: '_agents',
+      month: '2026-07',
+      days: {
+        '01': { agentReadsBy: { sara: 2, omar: 9 }, agentWritesBy: { sara: 3 } },
+        '02': { agentReadsBy: { sara: 1 }, changesBy: { sara: 4, omar: 1 } },
+        '09': { agentWritesBy: { omar: 5 } },
+      },
+    },
+  ];
+  const series = toDailySeries(months, '2026-07-01', '2026-07-12');
+
+  it('totals everybody, and stacks reads and writes', () => {
+    expect(valueBetween(series, '2026-07-01', '2026-07-12', 'agentReads')).toBe(12);
+    expect(valueBetween(series, '2026-07-01', '2026-07-12', 'agentWrites')).toBe(8);
+    expect(partsBetween(series, '2026-07-01', '2026-07-12', 'agentActions')).toEqual([12, 8]);
+    expect(valueBetween(series, '2026-07-01', '2026-07-12', 'changes')).toBe(5);
+  });
+
+  it('lists people the most first, each split the way the bar is', () => {
+    expect(peopleBetween(series, '2026-07-01', '2026-07-02', 'agentActions')).toEqual([
+      { uid: 'omar', value: 9, parts: [9, 0] },
+      { uid: 'sara', value: 6, parts: [3, 3] },
+    ]);
+  });
+
+  it('gives a bar whose parts, and whose people, add up to it', () => {
+    for (const metric of ['changes', 'agentReads', 'agentWrites', 'agentActions'] as const) {
+      const points = aggregate(series, 'week', metric);
+      expect(points.some((p) => p.value > 0)).toBe(true);
+      for (const p of points) {
+        expect(p.parts!.reduce((a, b) => a + b, 0)).toBe(p.value);
+        const people = peopleBetween(series, p.start, p.end, metric);
+        expect(people.reduce((n, x) => n + x.value, 0)).toBe(p.value);
+      }
+    }
+  });
+
+  it('gives a plain counter no parts', () => {
+    expect(aggregate(series, 'week', 'comments')[0].parts).toBeUndefined();
   });
 });

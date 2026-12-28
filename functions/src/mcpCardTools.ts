@@ -409,7 +409,7 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
         if (!existing.exists() || existing.data().authorUid !== me.uid) throw new Error('You can only edit your own comments.');
         const body = asStored(existing.data().body as string);
         if (existing.data().body !== body) {
-          tx.update(ref, { body, mentionUids: commentMentions(me.uid, body, candidates), editedAt: now });
+          tx.update(ref, { body, mentionUids: commentMentions(me.uid, body, candidates), editedAt: now, agentAt: now });
         }
       } else {
         tx.set(ref, { ...newCommentDoc({ authorUid: me.uid, body: asStored(), candidates, now }), via: 'agent' });

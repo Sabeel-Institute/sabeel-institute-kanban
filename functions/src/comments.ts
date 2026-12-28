@@ -3,6 +3,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { logger } from 'firebase-functions/v2';
 import { guardedEvent, sentryDsn } from './sentry';
 import { getFirestore, FieldValue } from 'firebase-admin/firestore';
+import { agentAttribution } from './agentActivity';
 import { recordStat } from './stats';
 
 /**
@@ -27,11 +28,23 @@ export const onCommentWritten = onDocumentWritten(
 
     const created = !before?.exists && after?.exists;
     const deleted = before?.exists && !after?.exists;
-    // An edit changes neither the count nor anything else here.
-    if (!created && !deleted) return;
-
     const { cardId } = event.params;
     const cardRef = getFirestore().doc(`cards/${cardId}`);
+    if (!created && !deleted) {
+      // An edit changes nothing on the card, but it is somebody's work, and only
+      // the author may edit. The server's own writes (the author's stored name)
+      // leave `editedAt` alone.
+      const edited = after?.data();
+      const was = before?.data();
+      if (edited?.editedAt === undefined || edited.editedAt === was?.editedAt) return;
+      const card = await cardRef.get();
+      const { via } = agentAttribution(
+        { updatedAt: was?.editedAt, agentAt: was?.agentAt },
+        { updatedAt: edited.editedAt, agentAt: edited.agentAt },
+      );
+      await recordStat((card.get('boardId') as string | undefined) ?? '', Date.now(), {}, edited.authorUid as string, via);
+      return;
+    }
 
     try {
       await cardRef.update({
@@ -54,8 +67,9 @@ export const onCommentWritten = onDocumentWritten(
       logger.debug('commentCount update skipped', { cardId, error: String(e) });
     }
 
-    // Usage counters. Only a NEW comment counts: a deletion is not negative
-    // activity, and the day it was written is still the day the work happened.
+    // Usage counters. Only a NEW comment counts here: a deletion is not negative
+    // activity, and the event does not say who deleted. The `deleteComment`
+    // callable knows, and counts it as that person's change.
     if (!created) return;
 
     // The board is not in this trigger's path — comments live under the card —
@@ -80,6 +94,7 @@ export const onCommentWritten = onDocumentWritten(
       Date.now(),
       { comments: 1 },
       (comment.authorUid as string) ?? '',
+      comment.via as 'agent' | undefined,
     );
   }),
 );

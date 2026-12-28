@@ -3,6 +3,7 @@ import { onDocumentWritten } from 'firebase-functions/v2/firestore';
 import { getFirestore } from 'firebase-admin/firestore';
 import { guardedEvent, sentryDsn } from './sentry';
 import { storedName } from './names';
+import { recordStat } from './stats';
 import {
   foldsIntoSitting,
   NOTES_DOC_ID,
@@ -47,11 +48,11 @@ export const onBoardNotesWritten = onDocumentWritten(
         : undefined;
     const byName = await storedName(after.updatedBy);
 
-    await db.runTransaction(async (tx) => {
+    const recorded = await db.runTransaction(async (tx) => {
       const recent = await tx.get(versions.orderBy('version', 'desc').limit(2));
       const [latest, prior] = recent.docs;
       const latestData = latest?.data() as NotesVersionDoc | undefined;
-      if (latestData && latestData.version >= after.version) return;
+      if (latestData && latestData.version >= after.version) return false;
       // A restore is recorded as one only when it is: the version it names
       // exists and holds the text saved. Otherwise any member could write a
       // "Restored the version of …" line over text that version never had.
@@ -78,6 +79,9 @@ export const onBoardNotesWritten = onDocumentWritten(
         ...(restored ? { restoredFrom, restoredAt: (restored.data() as NotesVersionDoc).at } : {}),
       };
       tx.set(fold && latest ? latest.ref : versions.doc(String(after.version)), entry);
+      return true;
     });
+    // A repeated delivery recorded nothing, so it counts nothing.
+    if (recorded) await recordStat(event.params.boardId, Date.now(), {}, after.updatedBy, via);
   }),
 );

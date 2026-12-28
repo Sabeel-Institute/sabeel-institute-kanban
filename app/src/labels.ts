@@ -70,10 +70,13 @@ export async function createLabel(params: {
 export async function updateLabel(
   labelId: string,
   patch: { name?: string; color?: string },
+  user: SessionUser,
 ): Promise<void> {
   await updateDoc(doc(db, 'labels', labelId), {
     ...(patch.name !== undefined ? { name: patch.name.trim() } : {}),
     ...(patch.color !== undefined ? { color: patch.color } : {}),
+    updatedBy: user.uid,
+    updatedAt: Date.now(),
   });
 }
 

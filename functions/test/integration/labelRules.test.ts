@@ -14,6 +14,7 @@ import {
   addDoc,
   updateDoc,
   deleteDoc,
+  deleteField,
 } from 'firebase/firestore';
 import { EMULATOR_PROJECT_ID, LABEL_COLORS, LABEL_NAME_MAX } from '@sabeel/shared';
 import { firestoreHostPort } from './emulatorHosts';
@@ -312,6 +313,33 @@ describe('renaming and recolouring', () => {
     await assertSucceeds(
       updateDoc(doc(fs('admin1', 'admin'), 'labels/legacy'), { name: 'Old renamed' }),
     );
+  });
+});
+
+describe('who changed a label', () => {
+  const mine = () => doc(fs('member1', 'member'), 'labels/own');
+  it('takes a stamp naming the writer and a new time, or none at all', async () => {
+    await assertSucceeds(updateDoc(mine(), { name: 'Stamped', updatedBy: 'member1', updatedAt: 5 }));
+    // An older app sends no stamp, and leaves the last one alone.
+    await assertSucceeds(updateDoc(mine(), { name: 'Unstamped' }));
+  });
+  it('refuses a stamp for somebody else, half a stamp, or an old time under a new name', async () => {
+    await assertFails(updateDoc(mine(), { name: 'X', updatedBy: 'owner1', updatedAt: 6 }));
+    await assertFails(updateDoc(mine(), { name: 'X', updatedBy: 'member1', updatedAt: 'now' }));
+    await assertSucceeds(updateDoc(mine(), { name: 'Y', updatedBy: 'member1', updatedAt: 7 }));
+    await assertFails(updateDoc(mine(), { name: 'Z', updatedAt: deleteField() }));
+  });
+  it('lets a person rename a label an agent made, and never writes the agent’s mark', async () => {
+    await assertFails(updateDoc(mine(), { name: 'X', agentAt: 8 }));
+    await env.withSecurityRulesDisabled((c) => updateDoc(doc(c.firestore(), 'labels/own'), { agentAt: 8 }));
+    await assertSucceeds(updateDoc(mine(), { name: 'Mine now', updatedBy: 'member1', updatedAt: 9 }));
+    await assertFails(updateDoc(mine(), { name: 'X', agentAt: deleteField() }));
+    await assertFails(setDoc(doc(fs('member1', 'member'), 'labels/marked'), {
+      boardId: 'b1', name: 'N', color: '#83114F', createdAt: 1, createdBy: 'member1', agentAt: 1,
+    }));
+    await assertSucceeds(setDoc(doc(fs('member1', 'member'), 'labels/marked'), {
+      boardId: 'b1', name: 'N', color: '#83114F', createdAt: 1, createdBy: 'member1',
+    }));
   });
 });
 

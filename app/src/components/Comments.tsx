@@ -9,7 +9,7 @@ import {
   useComments,
   type Comment,
 } from '../comments';
-import { removeAttachment, useAttachments, type Attachment } from '../attachments';
+import { useAttachments, type Attachment } from '../attachments';
 import { confirmAction } from '../confirm';
 import type { SessionUser } from '../session';
 import type { BoardMemberProfile } from '../boards';
@@ -407,12 +407,7 @@ export function Comments({
         : 'It will be deleted for everyone on this board. This cannot be undone.',
     );
     if (!ok) return;
-    void run(async () => {
-      // The files first: if one fails the comment is still here to delete
-      // again, where a file outliving its comment would have nothing to say so.
-      for (const a of its) await removeAttachment(cardId, a.id);
-      await deleteComment(cardId, c.id);
-    }, 'deleteComment');
+    void run(() => deleteComment(cardId, c.id), 'deleteComment');
   };
 
   return (

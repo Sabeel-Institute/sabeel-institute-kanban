@@ -114,6 +114,7 @@ export const onCardWritten = onDocumentWritten(
         cardsArchived: entries.some((e) => e.type === 'archived' && e.to === 'true') ? 1 : 0,
       },
       actorUid,
+      agentAttribution(before, after).via,
     );
   }),
 );
