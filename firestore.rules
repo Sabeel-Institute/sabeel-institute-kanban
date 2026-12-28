@@ -781,6 +781,7 @@ service cloud.firestore {
             'dueDate', 'priority', 'labelIds', 'archived', 'archivedAt',
             'commentCount', 'attachmentCount', 'parentId', 'laneId', 'createdAt',
             'createdBy', 'updatedAt', 'updatedBy', 'lastActivityAt', 'sourceId', 'agentAt',
+            'sweptAt',
           ])
           && newCard().boardId is string
           && newCard().title is string
@@ -841,6 +842,7 @@ service cloud.firestore {
         && newCard().updatedBy == request.auth.uid
         && newCard().archived == false
         && (!('agentAt' in newCard()) || validAgentStamp())
+        && !('sweptAt' in newCard())
         // A card is born with no comments, no files and no activity. `.get(…, 0)`
         // so omitting a field is fine — what is refused is a client CLAIMING a
         // count, or claiming the activity clock that orders Search.
@@ -864,6 +866,8 @@ service cloud.firestore {
         && newCard().createdAt == oldCard().createdAt
         && newCard().updatedBy == request.auth.uid
         && (!newCard().diff(oldCard()).affectedKeys().hasAny(['agentAt']) || validAgentStamp())
+        // The server's alone: a client that set it would hide its change from Stats.
+        && !newCard().diff(oldCard()).affectedKeys().hasAny(['sweptAt'])
         // Trigger-owned, like activeCardCount on a board: the comment and
         // attachment paths move these, so a client edit carries all three
         // through unchanged.

@@ -162,10 +162,13 @@ async function sweepLabelFromCards(labelId: string, actorUid: string): Promise<n
   for (let i = 0; i < carrying.docs.length; i += BATCH_LIMIT) {
     const batch = db.batch();
     for (const card of carrying.docs.slice(i, i + BATCH_LIMIT)) {
+      const now = Date.now();
       batch.update(card.ref, {
         labelIds: FieldValue.arrayRemove(labelId),
         updatedBy: actorUid,
-        updatedAt: Date.now(),
+        updatedAt: now,
+        // The deletion is one change, which deleteLabel counts.
+        sweptAt: now,
       });
       swept += 1;
     }

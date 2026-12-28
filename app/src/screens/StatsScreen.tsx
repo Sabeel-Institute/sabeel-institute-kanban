@@ -326,6 +326,9 @@ export function StatsScreen({ user }: { user: SessionUser }) {
 
       {months.status === 'loading' || (isPersonMetric(metric) && totals.status === 'loading') ? (
         <Spinner label="Loading stats…" />
+      ) : isPersonMetric(metric) && totals.status === 'error' ? (
+        // Without the day counting began, a chart of none would be a guess.
+        <LoadError what="stats" code={totals.error} />
       ) : (
         // Chart and breakdown render TOGETHER, inside the one ready branch. As
         // siblings of the loading check, switching board would leave the

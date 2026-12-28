@@ -55,8 +55,9 @@ export async function digestFigures(today: string, db: Firestore): Promise<Diges
   const lastFrom = addDays(from, -7);
   const lastTo = addDays(from, -1);
   const since = (await db.doc(`stats/${STATS_ALL_SCOPE}`).get()).get('countedSince') as string | undefined;
-  if (since === undefined || since > from) return null;
-  const compared = since <= lastFrom;
+  // The day counting began was counted from part-way through.
+  if (since === undefined || since >= from) return null;
+  const compared = since < lastFrom;
 
   const readSeries = async (scope: string, start: string): Promise<StatsDayEntry[]> => {
     const refs = monthKeysBetween(start, to).map((month) => db.doc(`stats/${scope}/months/${month}`));

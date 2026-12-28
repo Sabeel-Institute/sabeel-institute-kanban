@@ -20,7 +20,7 @@ export {
   cloneBoard,
 } from './boards';
 export { countLabelUsage, deleteLabel, onLabelWritten } from './labels';
-export { deleteCard, deleteComment } from './deletes';
+export { deleteCards, deleteComment } from './deletes';
 export { onCommentWritten } from './comments';
 export { onCardWritten } from './activity';
 export { onCardBoardCount } from './boardCardCount';

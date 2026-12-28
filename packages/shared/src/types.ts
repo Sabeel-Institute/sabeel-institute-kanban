@@ -347,6 +347,12 @@ export interface CardDoc {
   /** Changes only on an MCP write. Matches updatedAt for that write. */
   agentAt?: number;
   /**
+   * When the server last changed the card as part of something larger: its label
+   * was deleted, or its assignee was taken off the board. The history has a line
+   * for it; Stats counts the larger change alone. The server's to write.
+   */
+  sweptAt?: number;
+  /**
    * When a comment or a file last moved on this card. TRIGGER-OWNED — rules pin
    * it across a client update, exactly as `attachmentCount` is pinned.
    *

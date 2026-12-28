@@ -94,6 +94,11 @@ export const onCardWritten = onDocumentWritten(
       logger.warn('activity write failed', { boardId, cardId, error: String(e) });
     }
 
+    // A card changed as part of something larger has its line above, and is not
+    // one more change by that person: the label deletion or the member's removal
+    // is, and was counted where it happened.
+    if (before && after?.sweptAt !== undefined && after.sweptAt !== before.sweptAt) return;
+
     // Usage counters, AFTER the batch and deliberately not part of it.
     //
     // Putting these in the batch above would mean a counter failure took the

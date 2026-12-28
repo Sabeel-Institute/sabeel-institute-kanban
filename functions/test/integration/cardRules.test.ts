@@ -66,6 +66,18 @@ it('permits agent provenance only on agent writes and preserves ordinary edits',
   await assertSucceeds(updateDoc(agent, { agentAt: 3, updatedAt: 3 }));
 });
 
+it('leaves the server’s sweep mark to the server, and a card that has one editable', async () => {
+  const mine = doc(ctx('member1', 'member'), 'cards/swept-card');
+  await assertFails(setDoc(mine, card({ sweptAt: 1 })));
+  await assertSucceeds(setDoc(mine, card()));
+  await assertFails(updateDoc(mine, { title: 'Hidden', updatedAt: 2, sweptAt: 2 }));
+  await env.withSecurityRulesDisabled(async (c) => {
+    await updateDoc(doc(c.firestore(), 'cards/swept-card'), { sweptAt: 2 });
+  });
+  await assertSucceeds(updateDoc(mine, { title: 'Edited after', updatedAt: 3 }));
+  await assertFails(updateDoc(mine, { sweptAt: deleteField() }));
+});
+
 beforeAll(async () => {
   env = await initializeTestEnvironment({
     projectId: EMULATOR_PROJECT_ID,

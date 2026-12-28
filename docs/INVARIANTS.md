@@ -26,7 +26,9 @@ full statement. Rich text and agents: [RICH-TEXT-AND-AGENTS.md](RICH-TEXT-AND-AG
 - **Boards archive, never hard-delete. Cards can be deleted, but only by that
   board's owners and admins** — members archive.
 - **Every write counts as its author's work in Stats**, edits and deletes
-  included: one save, one change. What agents did is counted apart, one for
+  included: one save, one change, and cards changed together are one each. A
+  label deleted or a member removed is one, however many cards it was on
+  (`CardDoc.sweptAt`). What agents did is counted apart, one for
   each call that worked. Both are for admins only.
 - **The team is in Houston — `ORG_TIMEZONE` is `America/Chicago`.** It shipped as
   `America/New_York` and nothing surfaced it: due dates are all-day strings, so
@@ -346,8 +348,11 @@ count include it, anyone on the board may remove it, it moves with the card.
 - **Deleting a comment deletes its files**, in one callable
   (`deleteComment`), so the history and Stats name who did it; the
   confirmation names the files. The files go first, so a failure leaves the
-  comment to delete again. An older app removes them itself and then deletes
-  the comment directly, which the rules still allow.
+  comment to delete again. An older app deletes the comment directly, which
+  the rules still allow; its files stay on the card.
+- **An agent's comment is posted before its files arrive**, as it sends them
+  after. One with no words is posted only once its uploads are prepared, and
+  the nightly sweep removes it if none of them came.
 - **They join no change notice.** The comment already told its followers, so
   their history lines carry `commentId` and `onActivityNotice` passes them
   over. A file added by editing a comment tells nobody, as an edit's words do

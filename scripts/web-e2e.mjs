@@ -1123,10 +1123,10 @@ try {
   });
 
   // ---- Bulk actions (Phase 7) ---------------------------------------------
-  // Put three cards in Blocked, then clear the column in one gesture — the
+  // Put four cards in Blocked, then clear the column in one gesture — the
   // reason multi-select exists, since a column cannot be deleted while it holds
   // cards.
-  for (const title of ['Bulk one', 'Bulk two', 'Bulk three']) {
+  for (const title of ['Bulk one', 'Bulk two', 'Bulk three', 'Bulk four']) {
     await admin.getByRole('button', { name: '+ Add card' }).last().click();
     const input = admin.getByPlaceholder('Card title');
     await input.waitFor({ timeout: 10000 });
@@ -1137,9 +1137,9 @@ try {
   }
 
   await admin.getByRole('checkbox', { name: 'Select Bulk one' }).click();
-  // Shift-click extends the range, so three cards come from two clicks.
+  // Shift-click extends the range, so four cards come from two clicks.
   await admin
-    .getByRole('checkbox', { name: 'Select Bulk three' })
+    .getByRole('checkbox', { name: 'Select Bulk four' })
     .click({ modifiers: ['Shift'] });
   await admin.getByText('3 selected').waitFor({ timeout: 15000 });
   check('shift-click selects a range', true);
@@ -1154,7 +1154,7 @@ try {
     const panel = [...document.querySelectorAll('div')]
       .filter((d) => d.textContent?.trimStart().startsWith('Done'))
       .sort((a, b) => b.textContent.length - a.textContent.length)[0];
-    return ['Bulk one', 'Bulk two', 'Bulk three'].every(
+    return ['Bulk one', 'Bulk two', 'Bulk three', 'Bulk four'].every(
       (t) => panel?.querySelector(`[data-testid="card-${t}"]`) !== null,
     );
   });
@@ -1192,11 +1192,22 @@ try {
   // Bulk archive clears them off the board in one batch.
   await admin.getByRole('checkbox', { name: 'Select Bulk one' }).click();
   await admin
-    .getByRole('checkbox', { name: 'Select Bulk three' })
+    .getByRole('checkbox', { name: 'Select Bulk two' })
     .click({ modifiers: ['Shift'] });
   await admin.getByRole('button', { name: 'Archive selected cards' }).click();
   await admin.getByText('Bulk two').waitFor({ state: 'detached', timeout: 20000 });
   check('a bulk archive clears the selection off the board', true);
+
+  // Deleted together, by the server, which names who did it.
+  await admin.getByRole('checkbox', { name: 'Select Bulk three' }).click();
+  await admin.getByRole('checkbox', { name: 'Select Bulk four' }).click({ modifiers: ['Shift'] });
+  await admin.getByRole('button', { name: 'Delete selected cards' }).click();
+  await admin.getByRole('button', { name: 'Delete 2', exact: true }).click();
+  check(
+    'a bulk delete takes the whole selection off the board',
+    await Promise.all(['Bulk three', 'Bulk four'].map((title) =>
+      admin.getByText(title, { exact: true }).waitFor({ state: 'detached', timeout: 20000 }))).then(() => true, () => false),
+  );
 
   // ---- My Work: the cross-board collection-group query (Phase 6) ----------
   // Assign a card to sara, then confirm it appears on HER cross-board view —

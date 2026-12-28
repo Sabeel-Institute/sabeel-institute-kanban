@@ -910,13 +910,15 @@ describe('Stats, for agents', () => {
   });
 
   it('knows each kind of change an agent made from one made by hand', async () => {
-    const client = await connect((await signIn(ME)).access_token);
+    const maker = 'mcp_stats_maker';
+    await makeUser({ uid: maker, email: 'mcpstatsmaker@oursabeel.com', role: 'organizer', status: 'active', displayName: 'Maker' });
+    const client = await connect((await signIn(maker)).access_token);
     const call = async (name: string, args: Record<string, unknown>) => parsed(await client.callTool({ name, arguments: args }));
     const today = todayInOrgTz();
     const counted = (what: string, all: number, agent: number, board: string) =>
       waitFor(what, async () => {
         const day = (await adminDb().doc(`stats/${board}/months/${today.slice(0, 7)}`).get()).data()?.days?.[today.slice(8, 10)] ?? {};
-        return day.changesBy?.[ME] === all && (day.agentChangesBy?.[ME] ?? 0) === agent ? true : undefined;
+        return day.changesBy?.[maker] === all && (day.agentChangesBy?.[maker] ?? 0) === agent ? true : undefined;
       });
 
     const { id: board } = await call('create_board', { name: 'By agent or hand' });
@@ -927,7 +929,7 @@ describe('Stats, for agents', () => {
     await counted('a label renamed', 3, 3, board);
     await call('write_board_notes', { board, text: 'Hello', version: 0 });
     await counted('the notes', 4, 4, board);
-    const card = JSON.stringify(await call('add_card', { board, title: 'One' })).match(/"id":"([^"]+)"/)![1];
+    const card = JSON.stringify(await call('add_card', { board, column: 'To Do', title: 'One' })).match(/"id":"([^"]+)"/)![1];
     await counted('a card', 5, 5, board);
     const { commented } = await call('comment', { card_id: card, text: 'Hi' });
     await counted('a comment', 6, 6, board);
@@ -936,12 +938,12 @@ describe('Stats, for agents', () => {
     await call('update_card', { card_id: card, title: 'Two' });
     await counted('a card edit', 8, 8, board);
     // The same card and label by hand: the agent's mark is still on both.
-    await adminDb().doc(`cards/${card}`).update({ title: 'Three', updatedBy: ME, updatedAt: Date.now() + 5 });
+    await adminDb().doc(`cards/${card}`).update({ title: 'Three', updatedBy: maker, updatedAt: Date.now() + 5 });
     await counted('a card edit by hand', 9, 8, board);
     await adminDb().doc(`cards/${card}/comments/${commented}`).update({ body: 'By hand', editedAt: Date.now() + 5 });
     await counted('a comment edited by hand', 10, 8, board);
     const label = (await adminDb().collection('labels').where('boardId', '==', board).get()).docs[0].ref;
-    await label.update({ name: 'By hand', updatedBy: ME, updatedAt: Date.now() + 5 });
+    await label.update({ name: 'By hand', updatedBy: maker, updatedAt: Date.now() + 5 });
     await counted('a label renamed by hand', 11, 8, board);
   });
 

@@ -1158,7 +1158,7 @@ anybody's words.
   (`agentChangesBy`), both counted as they happen. The agent columns count its
   calls, as Stats does, and one call can change many cards.
 - The first is sent once a full week has been counted, and compares with
-  nothing until there are two. A week with nothing in it still sends, so that
+  nothing until there are two. The day counting began is not a full one. A week with nothing in it still sends, so that
   silence means something broke.
 - `digests/{week}` keeps the overdue count for next week to compare with, and
   one record a person made before their copy is sent, so a second run sends
@@ -1408,7 +1408,10 @@ the most frequently written document in the system.
 **Every write is a change, and makes its author active** (Faisal, 2026-12-28:
 edits and deletes are meaningful work too). A card, a comment, a file, a board,
 its notes or a label, made, edited or deleted: one save is one change, however
-many fields it touches, and each file is one of its own. `recordStat` adds the
+many fields it touches, each file is one of its own, and so is each card of
+several moved, archived or deleted together. A label deleted or a member removed
+is one change, however many cards it was on: the server marks those cards
+(`sweptAt`) and their history has the line. `recordStat` adds the
 person to `actors` and one to `changesBy[uid]` from the same argument, so a day
 with a change always has an active person and the other way round. The total is
 the sum of the map, never stored beside it. Signing in, viewing, searching and

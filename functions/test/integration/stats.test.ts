@@ -391,11 +391,57 @@ describe('changes, per person', () => {
     await own('st_ch_del');
     await adminDb().doc('cards/st_ch_c4').set(card({ boardId: 'st_ch_del', updatedBy: SARA, createdBy: SARA }));
     await changes('st_ch_del', { [MGR]: 1, [SARA]: 1 });
-    expect((await call('deleteCard', SARA, { cardId: 'st_ch_c4' })).status).toBe(403);
+    expect((await call('deleteCards', SARA, { cardIds: ['st_ch_c4'] })).status).toBe(403);
     expect((await adminDb().doc('cards/st_ch_c4').get()).exists).toBe(true);
-    expect((await call('deleteCard', MGR, { cardId: 'st_ch_c4' })).status).toBe(200);
+    expect((await call('deleteCards', MGR, { cardIds: ['st_ch_c4'] })).status).toBe(200);
     expect((await adminDb().doc('cards/st_ch_c4').get()).exists).toBe(false);
     await changes('st_ch_del', { [MGR]: 2, [SARA]: 1 });
+  });
+
+  it('deletes several cards together, each a change, or none of them', async () => {
+    await own('st_ch_many');
+    await adminDb().doc('boards/st_ch_other').set({ ...board(), memberUids: [SARA, MGR], boardOwnerUids: [SARA] });
+    const refs = ['m1', 'm2', 'm3'].map((id) => adminDb().doc(`cards/st_ch_${id}`));
+    for (const ref of refs) await ref.set(card({ boardId: 'st_ch_many', updatedBy: SARA, createdBy: SARA }));
+    const theirs = adminDb().doc('cards/st_ch_theirs');
+    await theirs.set(card({ boardId: 'st_ch_other', updatedBy: SARA, createdBy: SARA }));
+    await changes('st_ch_many', { [MGR]: 1, [SARA]: 3 });
+    // One card on a board that is not theirs refuses them all.
+    const ids = refs.map((r) => r.id);
+    expect((await call('deleteCards', MGR, { cardIds: [...ids, theirs.id] })).status).toBe(403);
+    for (const ref of [...refs, theirs]) expect((await ref.get()).exists).toBe(true);
+    for (const cardIds of [undefined, [], ['a/b'], 'st_ch_m1', Array(501).fill('x')]) {
+      expect((await call('deleteCards', MGR, { cardIds })).status).toBe(400);
+    }
+    // Named twice, or already gone, is not another change.
+    expect((await call('deleteCards', MGR, { cardIds: [...ids, ids[0], 'st_ch_gone'] })).status).toBe(200);
+    for (const ref of refs) expect((await ref.get()).exists).toBe(false);
+    await changes('st_ch_many', { [MGR]: 4, [SARA]: 3 });
+    expect((await call('deleteCards', MGR, { cardIds: ids })).status).toBe(200);
+    await stays('changes', async () => (await day('st_ch_many')).changesBy[MGR] === 4, 1500);
+  });
+
+  it('a label deleted, or a member removed, is one change however many cards it was on', async () => {
+    await own('st_ch_sweep');
+    await adminDb().doc('labels/st_ch_l9').set({ boardId: 'st_ch_sweep', name: 'Z', color: '#83114F', createdAt: 1, createdBy: SARA });
+    const refs = ['s1', 's2', 's3'].map((id) => adminDb().doc(`cards/st_ch_${id}`));
+    for (const ref of refs) {
+      await ref.set(card({ boardId: 'st_ch_sweep', labelIds: ['st_ch_l9'], assigneeUids: [OMAR], updatedBy: SARA, createdBy: SARA }));
+    }
+    await changes('st_ch_sweep', { [MGR]: 1, [SARA]: 4 });
+    const lines = (type: string) => waitFor(`every card says ${type}`, async () => {
+      const all = await Promise.all(refs.map((r) => r.collection('activity').where('type', '==', type).get()));
+      return all.every((s) => s.size === 1 && s.docs[0].get('actorUid') === MGR) ? true : undefined;
+    });
+    expect((await call('deleteLabel', MGR, { labelId: 'st_ch_l9' })).status).toBe(200);
+    await lines('labels');
+    await changes('st_ch_sweep', { [MGR]: 2, [SARA]: 4 });
+    expect((await call('removeBoardMember', MGR, { boardId: 'st_ch_sweep', uid: OMAR })).status).toBe(200);
+    await lines('unassigned');
+    await changes('st_ch_sweep', { [MGR]: 3, [SARA]: 4 });
+    // The mark it leaves does not hide the next edit.
+    await refs[0].update({ title: 'after', updatedBy: SARA, updatedAt: Date.now() + 1 });
+    await changes('st_ch_sweep', { [MGR]: 3, [SARA]: 5 });
   });
 
   it('counts a board edit the history has no line for, and not the card count', async () => {

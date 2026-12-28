@@ -1,7 +1,7 @@
 import './setup';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
 import { getFirestore } from 'firebase-admin/firestore';
-import { canAccessBoard, canManageBoard, type BoardDoc } from '@sabeel/shared';
+import { canAccessBoard, canManageBoard, canUseApp, type BoardDoc } from '@sabeel/shared';
 import { actorOf } from './actor';
 import { applyDeleteAttachment } from './attachments';
 import { guarded, sentryDsn } from './sentry';
@@ -24,7 +24,7 @@ function requireId(value: unknown, name: string): string {
   return value;
 }
 
-/** The card, its board, and the caller, who must be able to open that board. */
+/** The comment's card, its board, and the caller, who must be able to open that board. */
 async function onCard(request: CallableRequest<{ cardId?: unknown }>) {
   if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
   const card = getFirestore().doc(`cards/${requireId(request.data?.cardId, 'cardId')}`);
@@ -64,18 +64,45 @@ export const deleteComment = onCall(
   }),
 );
 
-/** Delete a card for good: the board's owners and admins. `onCardDeleted` clears what was under it. */
-export const deleteCard = onCall(
+/** How many cards one call takes: more than a board's screen selects. */
+const CARDS_MAX = 500;
+
+/**
+ * Delete cards for good, all of them or none: the owners of every board they
+ * are on, and admins. Each card is one change, as it is when cards are moved or
+ * archived together. `onCardDeleted` clears what was under each.
+ */
+export const deleteCards = onCall(
   { secrets: [sentryDsn] },
-  guarded(async (request: CallableRequest<{ cardId?: unknown }>) => {
-    const { card, boardId, actor, owner } = await onCard(request);
-    if (!owner) throw new HttpsError('permission-denied', 'Only a board owner can delete a card for good.');
-    const deleted = await getFirestore().runTransaction(async (tx) => {
-      if (!(await tx.get(card)).exists) return false;
-      tx.delete(card);
-      return true;
+  guarded(async (request: CallableRequest<{ cardIds?: unknown }>) => {
+    if (!request.auth) throw new HttpsError('unauthenticated', 'Sign in first.');
+    const actor = actorOf(request.auth);
+    if (!canUseApp(actor)) throw new HttpsError('permission-denied', 'Your account is not active.');
+    const ids = request.data?.cardIds;
+    if (!Array.isArray(ids) || ids.length === 0 || ids.length > CARDS_MAX) {
+      throw new HttpsError('invalid-argument', `Give 1 to ${CARDS_MAX} cards.`);
+    }
+    const db = getFirestore();
+    const refs = [...new Set(ids.map((id) => requireId(id, 'cardId')))].map((id) => db.doc(`cards/${id}`));
+    // Read in the transaction, so two callers cannot both count one card. One
+    // already gone is what was asked for.
+    const perBoard = await db.runTransaction(async (tx) => {
+      const cards = (await tx.getAll(...refs)).filter((card) => card.exists);
+      const counts = new Map<string, number>();
+      for (const card of cards) {
+        const boardId = card.get('boardId') as string;
+        counts.set(boardId, (counts.get(boardId) ?? 0) + 1);
+      }
+      if (counts.size === 0) return counts;
+      for (const board of await tx.getAll(...[...counts.keys()].map((id) => db.doc(`boards/${id}`)))) {
+        if (!board.exists || !canManageBoard(actor, board.data() as BoardDoc)) {
+          throw new HttpsError('permission-denied', 'Only a board owner can delete a card for good.');
+        }
+      }
+      for (const card of cards) tx.delete(card.ref);
+      return counts;
     });
-    if (deleted) await recordStat(boardId, Date.now(), {}, actor.uid);
-    return { ok: true, deleted };
+    for (const [boardId, count] of perBoard) await recordStat(boardId, Date.now(), {}, actor.uid, undefined, count);
+    return { ok: true, deleted: [...perBoard.values()].reduce((a, b) => a + b, 0) };
   }),
 );

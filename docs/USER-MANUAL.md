@@ -1261,7 +1261,8 @@ editing, moving, commenting, attaching or deleting does, and so does changing a
 board, its notes or a label.
 
 **Changes** counts how many times they did. One save is one change, however much
-of the card it touched.
+of the card it touched, and several cards moved, archived or deleted together
+count one each.
 
 **Agent actions** stacks two counts in one bar: **reads**, when an AI assistant
 looked something up, and **writes**, when it changed something. One request to

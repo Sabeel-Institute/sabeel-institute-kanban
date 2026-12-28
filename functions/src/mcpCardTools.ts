@@ -10,7 +10,7 @@ import {
   rankBetween, subtaskAddRefusal, withCleanExtras,
   type CardDoc, type Label,
 } from '@sabeel/shared';
-import { attachmentInputs, withAttachments } from './mcpAttachmentTools';
+import { attachmentInputs, prepareAttachments, withAttachments } from './mcpAttachmentTools';
 import { agentEdit } from './agentActivity';
 import { agentRichText, cardLink, check, docId, itemNamed, makeOnce, named, RICH_TEXT_HELP, word, writeResult, type McpActor, type WriteBoard, type WriteTools } from './mcpWrite';
 
@@ -416,8 +416,12 @@ export function registerCardWrites({ server, run, me, board }: WriteTools, base:
       }
       return current;
     };
+    // A comment that is only its files is not posted unless they can be sent.
+    const to = { cardId: f.card_id, commentId: ref.id };
+    const wordless = !f.comment_id && f.text === undefined;
+    const prepared = wordless ? await prepareAttachments(base, me, to, f.attachments!) : undefined;
     const card = await (f.comment_id ? runTransaction(fs, write) : makeOnce(fs, ref, write));
     const saved = { commented: ref.id, on: card.title, url: cardLink(card.id), edited: !!f.comment_id };
-    return writeResult(await withAttachments(base, me, saved, { cardId: card.id, commentId: ref.id }, f.attachments));
+    return writeResult(prepared ? { ...saved, attachments: prepared } : await withAttachments(base, me, saved, to, f.attachments));
   }));
 }

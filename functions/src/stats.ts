@@ -82,6 +82,7 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
  * @param actorUid Who did it; '' when nobody can be named, which counts no change.
  * @param via      'agent' when the person's agent made it: still their change, and
  *                 counted beside it too, so that what they did by hand is known.
+ * @param changes  How many changes, when one call saved several cards.
  */
 export async function recordStat(
   boardId: string | null,
@@ -89,6 +90,7 @@ export async function recordStat(
   delta: Partial<Record<StatsCounter, number>>,
   actorUid: string,
   via?: 'agent',
+  changes = 1,
 ): Promise<void> {
   await neverRejects({ boardId }, async () => {
     if (boardId === '') return;
@@ -105,8 +107,8 @@ export async function recordStat(
     // parent) is somebody's work, but not a person to count.
     if (actorUid && actorUid !== UNKNOWN_ACTOR) {
       day.actors = FieldValue.arrayUnion(actorUid);
-      day.changesBy = { [actorUid]: FieldValue.increment(1) };
-      if (via) day.agentChangesBy = { [actorUid]: FieldValue.increment(1) };
+      day.changesBy = { [actorUid]: FieldValue.increment(changes) };
+      if (via) day.agentChangesBy = { [actorUid]: FieldValue.increment(changes) };
     }
     if (Object.keys(day).length === 0) return;
 

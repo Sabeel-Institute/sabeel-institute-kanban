@@ -209,7 +209,7 @@ One definition per rule, mirrored rather than duplicated:
 | Take the creator off a board | `keepsCreator()` in `firestore.rules`, repeated in `removeBoardMember` | `canUnseatCreator` — the creator's row is disabled |
 | Change a board's member list | `membershipIsServerOnly()` in `firestore.rules` refuses every client write; `canManageBoard` inside `addBoardMember` / `removeBoardMember` | the picker calls `listAddableUsers`, also `canManageBoard` |
 | See a board's contents | `onBoard()` in `firestore.rules` | `canAccessBoard(user, board)` |
-| Delete a card for good, or somebody else's comment | `ownsBoard()` in `firestore.rules`, `canManageBoard` in `deleteCard` / `deleteComment` | `canManageBoard(user, board)` |
+| Delete a card for good, or somebody else's comment | `ownsBoard()` in `firestore.rules`, `canManageBoard` in `deleteCards` / `deleteComment` | `canManageBoard(user, board)` |
 | Change an institute label | `mayCurate()` on a label without `boardId` in `firestore.rules`, `canCurateLabels` in `deleteLabel` / `countLabelUsage` | `canCurateLabels` |
 | Change a board's own label | `mayCurate()` on a label with `boardId` in `firestore.rules`, `canEditBoardLabels` in `deleteLabel` / `countLabelUsage` | `canEditBoardLabels` |
 | Stats | `isAdmin()` in `firestore.rules` | `canViewStats` |

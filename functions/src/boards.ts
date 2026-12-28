@@ -97,8 +97,9 @@ export const removeBoardMember = onCall({ secrets: [sentryDsn] }, guarded(async 
     const changedCards = new Map([...assigned.docs, ...subscribed.docs].map((card) => [card.id, card.ref]));
     for (const [id, ref] of changedCards) {
       tx.update(ref, {
-        // Subscription alone is not an edit or activity on the card.
-        ...(assignedIds.has(id) ? { assigneeUids: FieldValue.arrayRemove(uid), updatedBy: actor.uid, updatedAt: now } : {}),
+        // Subscription alone is not an edit or activity on the card. The removal
+        // is one change, counted by the board's own write.
+        ...(assignedIds.has(id) ? { assigneeUids: FieldValue.arrayRemove(uid), updatedBy: actor.uid, updatedAt: now, sweptAt: now } : {}),
         ...(subscribedIds.has(id) ? { subscriberUids: FieldValue.arrayRemove(uid) } : {}),
       });
     }

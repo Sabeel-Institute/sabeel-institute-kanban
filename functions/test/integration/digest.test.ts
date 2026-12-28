@@ -88,7 +88,7 @@ const mine = <T extends { name: string }>(bars: T[]) => bars.filter((b) => b.nam
 
 describe('the week’s figures', () => {
   it('are the counters’ for Sunday to Saturday, with what was made by hand told apart', async () => {
-    await since('2031-03-02');
+    await since('2031-03-01');
     const f = (await digestFigures(MONDAY, adminDb()))!;
     expect(f).toMatchObject({
       from: WEEK, to: '2031-03-08', days: [5, 0, 0, 0, 0, 0, 4],
@@ -107,9 +107,9 @@ describe('the week’s figures', () => {
   });
 
   it('compare with the week before only when all of it was counted', async () => {
-    await since('2031-02-24');
-    expect((await digestFigures(MONDAY, adminDb()))!.changes.before).toBeNull();
     await since('2031-02-23');
+    expect((await digestFigures(MONDAY, adminDb()))!.changes.before).toBeNull();
+    await since('2031-02-22');
     const f = (await digestFigures(MONDAY, adminDb()))!;
     expect(f.changes.before).toBe(9);
     expect(f.activePeople.before).toBe(2);
@@ -117,7 +117,7 @@ describe('the week’s figures', () => {
   });
 
   it('are none until a full week has been counted, and nobody is sent anything', async () => {
-    await since('2031-03-03');
+    await since(WEEK);
     const { send, sent } = post();
     expect(await runWeeklyDigest(send, MONDAY, adminDb())).toEqual({ sent: 0, failed: 0 });
     expect(sent).toEqual([]);
@@ -127,7 +127,7 @@ describe('the week’s figures', () => {
 
 describe('who is sent it', () => {
   it('every active admin who has not turned it off, one bad address aside, and once', async () => {
-    await since(WEEK);
+    await since('2031-03-01');
     const first = post([address('dg_ben')]);
     const done = await runWeeklyDigest(first.send, MONDAY, adminDb());
     expect(first.to()).toEqual([address('dg_ada')]);
