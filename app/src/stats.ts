@@ -82,6 +82,7 @@ export function useStoredTotals(): LiveState<StatsRootDoc> {
     (d) => ({
       bytesStored: (d?.data.bytesStored as number) ?? 0,
       filesStored: (d?.data.filesStored as number) ?? 0,
+      countedSince: d?.data.countedSince as string | undefined,
     }),
   );
 }

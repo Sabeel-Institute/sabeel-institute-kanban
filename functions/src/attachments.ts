@@ -253,6 +253,7 @@ export async function applyFinalizeAttachment(
       Date.now(),
       { filesAdded: 1, bytesAdded: sizeBytes },
       won.data.uploadedBy || actorUid,
+      isMcpAttachmentId(attachmentId) ? 'agent' : undefined,
     );
     logger.info('attachment finalized', { cardId, attachmentId, actorUid, sizeBytes });
   }
@@ -509,6 +510,16 @@ export async function runAttachmentSweep(
   return { swept };
 }
 
+/** Remove a comment with no words once the last of its files has not arrived: nothing is left of it. */
+async function removeIfEmpty(cardId: string, commentId: string): Promise<void> {
+  const card = db().doc(`cards/${cardId}`);
+  const comment = card.collection('comments').doc(commentId);
+  await db().runTransaction(async (tx) => {
+    const files = await tx.get(card.collection('attachments').where('commentId', '==', commentId).limit(1));
+    if (files.empty && (await tx.get(comment)).get('body') === '') tx.delete(comment);
+  });
+}
+
 async function sweepMcpReservations(now: number): Promise<number> {
   // Wait past both the reservation and the lifetime of any upload that
   // started just before it expired.
@@ -521,7 +532,9 @@ async function sweepMcpReservations(now: number): Promise<number> {
     try {
       if ((await attachment.get()).get('status') !== 'ready') {
         await bucket().file(attachmentStoragePath(cardId, reservation.id)).delete({ ignoreNotFound: true });
+        const commentId = (await attachment.get()).get('commentId') as string | undefined;
         await attachment.delete();
+        if (commentId) await removeIfEmpty(cardId, commentId);
         swept += 1;
       }
       await reservation.ref.delete();

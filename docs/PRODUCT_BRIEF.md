@@ -1142,6 +1142,29 @@ of editing rather than once per save (decided 2026-11-02):
 | A card arrived in a column you watch (`columnArrival`) | that column's watchers | once the card is quiet | on |
 | A card assigned to you is due soon (`dueSoon`) | the assignees | 08:00 in `ORG_TIMEZONE` | on |
 | A new user is awaiting approval (`newUserPending`) | all admins | at once | on |
+| The weekly activity email (`weeklyDigest`) | all admins | Mondays 08:00 in `ORG_TIMEZONE`, by email only | on |
+
+The last two are admins' alone, and only admins are shown their switches.
+
+**The weekly activity email** (Faisal, 2026-12-28) shows admins whether people
+use the kanban and whether they are taking up agents: last week, Sunday to
+Saturday, from the counters Stats draws. Six figures, each beside the week
+before's; who was active, one row a person, by hand and through their agent;
+changes day by day; the busiest boards; and the boards with the most overdue
+cards as of that morning. Counts and names only, never a card's title or
+anybody's words.
+
+- **By hand** is a person's changes less those their agent made
+  (`agentChangesBy`), both counted as they happen. The agent columns count its
+  calls, as Stats does, and one call can change many cards.
+- The first is sent once a full week has been counted, and compares with
+  nothing until there are two. The day counting began is not a full one. A week with nothing in it still sends, so that
+  silence means something broke.
+- `digests/{week}` keeps the overdue count for next week to compare with, and
+  one record a person made before their copy is sent, so a second run sends
+  nobody a second copy. A failed send reaches Sentry and is not tried again.
+- It must read in every mail app, light or dark, with pictures off. What that
+  rules out is in `functions/src/digestMessage.ts`, and its test holds it.
 
 **A card's followers are its subscribers and its assignees.** Being assigned
 makes you a follower without writing you into `subscriberUids`. Only assignees
@@ -1344,7 +1367,8 @@ An ADMIN-ONLY screen showing how the boards are actually used (narrowed
 2026-08-16 — it used to be managers too, which was safe only while a manager could
 already open every board; once that stopped being true, this screen became a way
 to read any board's activity by id without being on it): cards
-created, cards archived, comments, active people, files added and files removed —
+created, cards archived, comments, active people, changes, files added, files
+removed, and what people's agents did (reads, writes, and the two stacked) —
 one metric at a time, as a bar chart bucketed by day, calendar week (Sunday to
 Saturday) or calendar month, filterable to one board or all of them. Plus a
 headline figure for attachment bytes currently stored. History is kept for good.
@@ -1381,13 +1405,48 @@ a distinct count cannot be derived from sums. Day keys are computed in
 recursively indexes map subfields, which would put ~250 unused index entries on
 the most frequently written document in the system.
 
+**Every write is a change, and makes its author active** (Faisal, 2026-12-28:
+edits and deletes are meaningful work too). A card, a comment, a file, a board,
+its notes or a label, made, edited or deleted: one save is one change, however
+many fields it touches, each file is one of its own, and so is each card of
+several moved, archived or deleted together. A label deleted or a member removed
+is one change, however many cards it was on: the server marks those cards
+(`sweptAt`) and their history has the line. `recordStat` adds the
+person to `actors` and one to `changesBy[uid]` from the same argument, so a day
+with a change always has an active person and the other way round. The total is
+the sum of the map, never stored beside it. Signing in, viewing, searching and
+reading alerts are not changes, nor is an agent's read. An institute label is on
+no board, so it counts for all boards only.
+
+**A delete event does not say who deleted**, so comments and cards are deleted
+through callables (`functions/src/deletes.ts`), as files and labels are. The
+rules still allow the direct delete an older app makes: it works, and is counted
+for nobody. A label carries a stamp (`updatedBy`, `updatedAt`) for the same
+reason, and an older app's unstamped rename names nobody.
+
+**What agents did** is one count for each tool call that worked, however many
+cards it touched, in a scope of its own (`stats/_agents`): agents call in bursts,
+and every write already moves `_all`. A move or copy that only previews is a
+read. One call can read several boards, so there is no figure for one board, and
+the screen says so. An agent's write is also that person's change.
+
+**Changes and agent figures start on the day they shipped**, stored once as
+`countedSince` on `stats/_all`. Earlier periods are left out of the chart, never
+drawn as zero: nobody counted them.
+
+**An admin's agent reads the same figures** through `query_stats`, offered to
+admins only. It reads as the person, so the rules decide, and computes with the
+functions the chart uses.
+
 **Two accepted residuals.** Firestore triggers are at-least-once, so a retry can
 double-count; that is tolerable only because `scripts/backfill-stats.mjs` can
 rebuild any range exactly from the source documents, which all still exist. The
-exception is `bytesRemoved`: the activity log records that a file was detached
-and its name, not its size, so that one series is forward-only and cannot be
-reconstructed. The backfill therefore **preserves** any `bytesRemoved` already
-recorded on a day it rebuilds rather than resetting it — a repair tool that
+exceptions are `bytesRemoved` (the activity log records that a file was detached
+and its name, not its size), each person's changes, and the agent counts: those
+are forward-only and cannot be reconstructed. Who was active is rebuilt only in
+part, since nothing records who deleted a card or a comment. The backfill
+therefore **preserves** any of them already recorded on a day it rebuilds, and
+adds people to `actors` without dropping any, rather than resetting them — a repair tool that
 destroys the only series with no other source is not a repair tool, and it would
 do so quietly, because every other number would move and it would look like the
 repair working.
@@ -1400,16 +1459,16 @@ every day in full, so "skip today" costs nothing thereafter.
 
 **Selecting a bar breaks it down** (added 2026-08-15), and only while one is
 selected — with nothing selected the same panel would have to cover the whole
-loaded year, a different question and a fan-out of reads nobody asked for. It
-answers one of two questions depending on the metric:
+loaded year, a different question and a fan-out of reads nobody asked for. What
+it answers depends on the metric:
 
 - **Active people answers WHO.** `actors` is a uid array rather than a count, so
   the people are already in hand and the panel costs no read at all. Names come
-  from the boards' `memberProfiles`, which are already loaded, rather than from
-  a second query against `users/*` — which means it misses routinely rather than
-  exceptionally (an admin acting on a board they are not a member of, anyone
-  removed from a board since) and falls back to a placeholder rather than
-  pretending.
+  from the people list and the boards' `memberProfiles`: each has people the
+  other lacks, and somebody in neither gets a placeholder rather than a guess.
+- **Agent measures answer WHO, with counts**, the most first; on Agent actions
+  each person's total comes with its reads and writes.
+- **Changes answers both**: people with their counts, then boards.
 - **Everything else answers WHERE** — boards ranked by that metric, biggest
   first, each a way through to the board. Every event already writes both the
   board scope and `_all` in one batch, so the rows sum to the bar by

@@ -76,9 +76,11 @@ function build() {
       gold: p.boardGold,
       taupe: p.boardTaupe,
     } satisfies Record<BoardColor, string>,
-    /** Data visualisation. One bar colour — the chart shows one metric at a time. */
+    /** Data visualisation. One bar colour, and the two an agent's work is split into. */
     chart: {
       bar: p.chartBar,
+      agentWrites: p.chartAgentWrites,
+      agentReads: p.chartAgentReads,
     },
     effect: {
       overlay: p.overlay,

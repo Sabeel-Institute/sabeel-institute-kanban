@@ -1,6 +1,5 @@
 import './setup';
 import { onCall, HttpsError, type CallableRequest } from 'firebase-functions/v2/https';
-import { defineString } from 'firebase-functions/params';
 import { logger } from 'firebase-functions/v2';
 import { getFirestore, FieldValue, Timestamp, type Firestore } from 'firebase-admin/firestore';
 import {
@@ -15,7 +14,7 @@ import {
   type UserStatus,
 } from '@sabeel/shared';
 import { actorOf } from './actor';
-import { sendAsWorkspaceUser } from './gmail';
+import { sendMail, type MailSender } from './mailSender';
 import { composeReportMessage, type ComposedMessage } from './reportMessage';
 import { guarded, reportError, sentryDsn } from './sentry';
 
@@ -51,11 +50,6 @@ interface ReportDoc {
   mail?: { status: MailStatus; messageId?: string; error?: string };
 }
 
-/** What happened to the email: Gmail's id, or `skipped` where nothing may be sent. A throw is a failed send. */
-export type ReportSender = (
-  message: ComposedMessage,
-) => Promise<{ status: 'sent'; messageId: string } | { status: 'skipped' }>;
-
 const HOUR_MS = 60 * 60 * 1000;
 
 /** The sentences a refused reporter reads. */
@@ -75,7 +69,7 @@ const REPORT_REFUSALS = {
 export async function fileReport(
   actor: { uid: string; role: Role; status: UserStatus },
   data: unknown,
-  send: ReportSender,
+  send: MailSender<ComposedMessage>,
   db: Firestore = getFirestore(),
 ): Promise<{ id: string; mail: MailStatus }> {
   // Nothing is read, stored or sent for an account that may not use the app.
@@ -158,46 +152,11 @@ export async function fileReport(
   return { id: ref.id, mail: mail.status };
 }
 
-/**
- * The service account that signs as the sender. Per project, in
- * `functions/.env.<project>`; its function's runtime account needs
- * `roles/iam.serviceAccountTokenCreator` on it (docs/DEPLOY.md).
- */
-const REPORT_MAILER = defineString('REPORT_MAILER_SERVICE_ACCOUNT', {
-  description: 'The service account Report a problem signs as: report-mailer@<project>.iam.gserviceaccount.com',
-});
-
-const gmailSender: ReportSender = async (message) => {
-  const { messageId } = await sendAsWorkspaceUser(message.raw, {
-    serviceAccount: REPORT_MAILER.value(),
-    user: REPORT_FROM.address,
-  });
-  return { status: 'sent', messageId };
-};
-
-/**
- * Under the emulator nothing is sent: there is no Gmail to reach, and a test
- * run must never mail the institute. The composed message is logged instead,
- * so a local run still shows what would have gone.
- */
-const emulatorSender: ReportSender = async (message) => {
-  logger.info('[emulator] report email not sent', {
-    to: message.to,
-    replyTo: message.replyTo,
-    subject: message.subject,
-    text: message.text,
-  });
-  return { status: 'skipped' };
-};
-
-/** Chosen once at load. `FUNCTIONS_EMULATOR` is set by the emulator alone, and only to "true". */
-const sender: ReportSender = process.env.FUNCTIONS_EMULATOR === 'true' ? emulatorSender : gmailSender;
-
 export const reportProblem = onCall(
   { secrets: [sentryDsn] },
   guarded(async (request: CallableRequest<unknown>) => {
     const auth = request.auth;
     if (!auth) throw new HttpsError('unauthenticated', 'Sign in first.');
-    return fileReport(actorOf(auth), request.data, sender);
+    return fileReport(actorOf(auth), request.data, sendMail);
   }),
 );

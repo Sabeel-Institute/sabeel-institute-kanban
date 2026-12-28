@@ -391,6 +391,37 @@ try {
       'and it is not left holding a quote',
       !(await page.getByText(/"quote/).isVisible().catch(() => false)),
     );
+    // The history says the whole name, and a name has no spaces to wrap at: it
+    // ran out of the panel and off the page (issue #232).
+    const entry = page.getByText(/attached x{50}/).first();
+    await entry.waitFor({ timeout: 20000 });
+    for (const width of [320, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(400);
+      await entry.scrollIntoViewIfNeeded();
+      // The text's own extent, which a clipped or overflowing box does not show.
+      const { right, lines } = await entry.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const rects = [...range.getClientRects()];
+        return { right: Math.max(...rects.map((r) => r.right)), lines: new Set(rects.map((r) => Math.round(r.top))).size };
+      });
+      check(`a long file name wraps inside the history at ${width}px`, right <= width && lines > 1, `ends at ${Math.round(right)}, ${lines} lines`);
+      await page.screenshot({ path: join(SHOTS, `attach-long-name-history-${width}.png`) });
+    }
+    // Resizing a window across the width where the side rail becomes a bottom
+    // bar built the screen anew, and an unsent comment went with it (#236).
+    const draft = page.locator('[data-testid="comment-editor"]');
+    await draft.click();
+    await page.keyboard.type('Half a thought');
+    for (const width of [390, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(600);
+      check(`an unsent comment is still there at ${width}px`, (await draft.innerText()).includes('Half a thought'));
+    }
+    await draft.click();
+    await page.keyboard.press('ControlOrMeta+a');
+    await page.keyboard.press('Backspace');
   }
 
   // ---- The BOARD badges the card ------------------------------------------
@@ -528,11 +559,11 @@ try {
     // Deleting a comment takes its files, and says which.
     dialogs.length = 0;
     await page.getByRole('button', { name: 'Delete comment' }).first().click();
-    await inCardList('minutes.txt').waitFor({ state: 'detached', timeout: 25000 });
+    // One at a time, in no order the page promises.
+    for (const name of ['agenda.txt', 'minutes.txt']) await inCardList(name).waitFor({ state: 'detached', timeout: 25000 });
     check(
       'deleting a comment names its files and deletes them',
       /agenda\.txt, minutes\.txt will be deleted with it/.test(dialogs.join('|')) &&
-        (await inCardList('agenda.txt').count()) === 0 &&
         (await inCardList('diagram.png').count()) === 1,
       dialogs.join(' | '),
     );

@@ -624,6 +624,30 @@ describe('runAttachmentSweep', () => {
     expect(await objectExists(ready)).toBe(true);
     expect((await uploadReservation(ready).get()).exists).toBe(false);
   });
+
+  it('removes an agent’s wordless comment when none of its files came, and no other', async () => {
+    const expiresAt = Date.now() - 10 * 60 * 1000;
+    const comments = adminDb().collection(`cards/${CARD}/comments`);
+    const said = (id: string, body: string) =>
+      comments.doc(id).set({ authorUid: MEM, body, mentionUids: [], createdAt: 1, via: 'agent' });
+    const missing = async (id: string, commentId: string) => {
+      await uploadReservation(id).set({ cardId: CARD, uploadedBy: MEM, size: 32, tokenHash: 'fixture', expiresAt });
+      await putRecord(id, { commentId });
+    };
+    await said('c_nothing', '');
+    await missing('mcp_No112345678901234567', 'c_nothing');
+    await missing('mcp_No212345678901234567', 'c_nothing');
+    await said('c_words', 'See the file');
+    await missing('mcp_Wo112345678901234567', 'c_words');
+    await said('c_one_came', '');
+    await missing('mcp_On112345678901234567', 'c_one_came');
+    await putRecord('mcp_On212345678901234567', { commentId: 'c_one_came', status: 'ready' });
+    await runAttachmentSweep();
+    expect((await attachmentRef('mcp_No212345678901234567').get()).exists).toBe(false);
+    expect((await comments.doc('c_nothing').get()).exists).toBe(false);
+    expect((await comments.doc('c_words').get()).exists).toBe(true);
+    expect((await comments.doc('c_one_came').get()).exists).toBe(true);
+  });
 });
 
 describe('deleting a card takes its attachment objects with it', () => {

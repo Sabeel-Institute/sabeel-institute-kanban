@@ -1239,9 +1239,9 @@ its settings under **Labels**.
   <figure class="wd"><img src="manual/img/stats-wide.png" alt="Stats in a browser"><figcaption>In a browser</figcaption></figure>
 </div>
 
-**More → Stats.** Admins only. It answers "is this being used, and by whom?" —
-nothing about individual performance, and nothing you can drill into a person
-with.
+**More → Stats.** Admins only. It answers "is this being used, and by whom?" The
+counts say how much somebody used the boards, not how well they worked: a
+hundred small edits and one long evening's thinking look nothing alike here.
 
 Three controls sit above the chart:
 
@@ -1252,11 +1252,25 @@ Three controls sit above the chart:
   **Sunday to Saturday** and months are real calendar months, not rolling
   windows, so a week here is the week everyone means.
 - **What to measure** — cards created, cards archived, comments, **active
-  people**, files added, files removed.
+  people**, **changes**, files added, files removed, and what people's AI
+  assistants did: **agent reads**, **agent writes** and **agent actions**.
 
-**Active people** counts how many *different* people did something that day — not
-who signed in. Opening the app changes nothing; creating a card, commenting or
-attaching a file does.
+**Active people** counts how many *different* people changed something that day —
+not who signed in. Opening the app or reading a card changes nothing; creating,
+editing, moving, commenting, attaching or deleting does, and so does changing a
+board, its notes or a label.
+
+**Changes** counts how many times they did. One save is one change, however much
+of the card it touched, and several cards moved, archived or deleted together
+count one each.
+
+**Agent actions** stacks two counts in one bar: **reads**, when an AI assistant
+looked something up, and **writes**, when it changed something. One request to
+the board is one action, however many cards it covered. These figures are always
+for all boards, because an assistant can read several at once.
+
+Changes and the agent measures were not counted before they were added, so their
+charts begin on that day and say which it was.
 
 The chart scrolls sideways when there are more bars than fit; **tap a bar** for
 its exact figure and date. The vertical scale fits the bars in view, so it
@@ -1278,6 +1292,9 @@ what you are measuring:
 
 - **Active people** lists **who** — the actual people who did something in that
   day, week or month.
+- **Agent reads, writes and actions** list each person whose assistant did
+  something, the most first, with their count.
+- **Changes** lists the people with their counts, and then the boards.
 - **Everything else** lists **which boards**, largest first. **Tap a board to go
   straight to it.**
 
@@ -1291,6 +1308,17 @@ same period, same measure, same bar selected.
 History goes back **twelve months** and is kept indefinitely. Figures for past
 days are counted once and stored, so the screen opens instantly however much
 history there is; only the current day is worked out live.
+
+## 3.5 The weekly activity email
+
+Every Monday morning each admin gets an email about the week before, Sunday to
+Saturday: how many people were active and how many used an AI assistant, who did
+what by hand and through their assistant, the changes on each day, the busiest
+boards, and the boards with the most overdue cards that morning. A board's name
+opens the board, and **Open Stats** opens Stats.
+
+It is on unless you turn it off: **Alerts → the gear → Weekly activity email**.
+Only admins see that switch, and turning yours off changes nobody else's.
 
 ---
 
@@ -1433,7 +1461,11 @@ leaves your **Sort** alone.
 
 **…see how much the boards are being used?** *(admins)*
 **More → Stats** — cards created and archived, comments, how many different
-people were active, and files, by day, week or month.
+people were active, changes, files, and what AI assistants did, by day, week or
+month. Your AI assistant can answer the same questions if you ask it.
+
+**…stop the weekly activity email?** *(admins)*
+**Alerts → the gear**, and turn off **Weekly activity email**.
 
 **…see which boards those numbers came from?** *(admins)*
 **Tap a bar.** The panel underneath lists the boards behind it, largest first,

@@ -29,7 +29,7 @@ interface AttachTo {
   commentId?: string;
 }
 
-async function prepareAttachments(base: string, me: McpActor, { cardId, commentId }: AttachTo, files: AttachmentInputs) {
+export async function prepareAttachments(base: string, me: McpActor, { cardId, commentId }: AttachTo, files: AttachmentInputs) {
   const db = getFirestore();
   const card = db.doc(`cards/${cardId}`);
   return db.runTransaction(async (tx) => {

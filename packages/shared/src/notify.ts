@@ -15,6 +15,8 @@ export interface NotifyEventSpec {
   label: string;
   description: string;
   defaultOn: boolean;
+  /** Sent to admins alone, so only they are offered the switch. */
+  adminOnly?: true;
 }
 
 export const NOTIFY_EVENTS: NotifyEventSpec[] = [
@@ -61,8 +63,16 @@ export const NOTIFY_EVENTS: NotifyEventSpec[] = [
   {
     event: 'newUserPending',
     label: 'Someone is waiting for approval',
-    description: 'Admins only.',
+    description: 'Someone signed in for the first time and needs an admin.',
     defaultOn: true,
+    adminOnly: true,
+  },
+  {
+    event: 'weeklyDigest',
+    label: 'Weekly activity email',
+    description: 'Every Monday morning: who was active, what their agents did, the busiest boards and overdue cards.',
+    defaultOn: true,
+    adminOnly: true,
   },
 ];
 
@@ -125,6 +135,9 @@ export function notificationText(params: {
       return `${card} is due soon`;
     case 'newUserPending':
       return `${params.actorName} is waiting for approval`;
+    // An email, never a notice: composed in functions/src/digestMessage.ts.
+    case 'weeklyDigest':
+      return 'Weekly activity';
   }
 }
 

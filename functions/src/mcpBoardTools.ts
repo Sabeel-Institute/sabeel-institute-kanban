@@ -190,14 +190,14 @@ async function updateBoard(id: string, me: McpActor, f: Changes & { archived?: b
         const color = edit.color ?? target.color;
         if (name === target.name && color === target.color) continue;
         Object.assign(target, { name, color });
-        labelWrites.push({ id: target.id, value: { name, color }, create: false });
+        labelWrites.push({ id: target.id, value: { name, color, ...agentEdit(me.uid, now, target) }, create: false });
       }
       for (const label of requestedLabels.add ?? []) {
         check(validateLabelName(label.name, available));
         const value = newLabel({ name: label.name, color: label.color ?? LABEL_COLORS[0], boardId: id, now, createdBy: me.uid });
         const labelId = db.collection('labels').doc().id;
         available.push({ ...value, id: labelId });
-        labelWrites.push({ id: labelId, value, create: true });
+        labelWrites.push({ id: labelId, value: { ...value, agentAt: now }, create: true });
       }
     }
 

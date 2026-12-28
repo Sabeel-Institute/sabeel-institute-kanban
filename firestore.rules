@@ -612,14 +612,23 @@ service cloud.firestore {
         // null, not '', as the default: '' would let a write ADD boardId: ''
         // to an institute label, which matches its absent one.
         && label().get('boardId', null) == existingLabel().get('boardId', null)
-        && label().keys().hasOnly(['boardId', 'name', 'color', 'createdAt', 'createdBy'])
+        && label().keys().hasOnly(['boardId', 'name', 'color', 'createdAt', 'createdBy', 'updatedAt', 'updatedBy', 'agentAt'])
+        // The server's mark of an agent's write (update_board), never a client's.
+        && label().get('agentAt', null) == existingLabel().get('agentAt', null)
         && label().name is string
         && label().name.size() > 0
         && label().name.size() <= 40
         && label().color is string
         && label().color.matches('^#[0-9A-Fa-f]{6}$')
         && label().get('createdAt', 0) == existingLabel().get('createdAt', 0)
-        && label().get('createdBy', '') == existingLabel().get('createdBy', '');
+        && label().get('createdBy', '') == existingLabel().get('createdBy', '')
+        // The stamp says who changed it, for Stats. Both fields move together,
+        // to the writer and a new time, or neither does: an older app sends
+        // none, and onLabelWritten then names nobody.
+        && (!label().diff(existingLabel()).affectedKeys().hasAny(['updatedBy', 'updatedAt'])
+            || (label().get('updatedBy', null) == request.auth.uid
+                && label().get('updatedAt', null) is number
+                && label().updatedAt != existingLabel().get('updatedAt', null)));
 
       // Never from a client. Deleting a label must also strip its id from every
       // card that carries it, and a client cannot do that atomically across
@@ -772,6 +781,7 @@ service cloud.firestore {
             'dueDate', 'priority', 'labelIds', 'archived', 'archivedAt',
             'commentCount', 'attachmentCount', 'parentId', 'laneId', 'createdAt',
             'createdBy', 'updatedAt', 'updatedBy', 'lastActivityAt', 'sourceId', 'agentAt',
+            'sweptAt',
           ])
           && newCard().boardId is string
           && newCard().title is string
@@ -832,6 +842,7 @@ service cloud.firestore {
         && newCard().updatedBy == request.auth.uid
         && newCard().archived == false
         && (!('agentAt' in newCard()) || validAgentStamp())
+        && !('sweptAt' in newCard())
         // A card is born with no comments, no files and no activity. `.get(…, 0)`
         // so omitting a field is fine — what is refused is a client CLAIMING a
         // count, or claiming the activity clock that orders Search.
@@ -855,6 +866,8 @@ service cloud.firestore {
         && newCard().createdAt == oldCard().createdAt
         && newCard().updatedBy == request.auth.uid
         && (!newCard().diff(oldCard()).affectedKeys().hasAny(['agentAt']) || validAgentStamp())
+        // The server's alone: a client that set it would hide its change from Stats.
+        && !newCard().diff(oldCard()).affectedKeys().hasAny(['sweptAt'])
         // Trigger-owned, like activeCardCount on a board: the comment and
         // attachment paths move these, so a client edit carries all three
         // through unchanged.
@@ -909,8 +922,11 @@ service cloud.firestore {
       // Only the author edits — an owner rewriting someone's words under their
       // name would be worse than useless.
       allow update: if onBoard()
-        && comment().keys().hasOnly(['authorUid', 'authorName', 'body', 'mentionUids', 'createdAt', 'editedAt', 'via'])
+        && comment().keys().hasOnly(['authorUid', 'authorName', 'body', 'mentionUids', 'createdAt', 'editedAt', 'via', 'agentAt'])
         && !comment().diff(resource.data).affectedKeys().hasAny(['via'])
+        && (!comment().diff(resource.data).affectedKeys().hasAny(['agentAt'])
+            || (isAgentSession() && comment().get('agentAt', null) is number
+                && comment().agentAt == comment().get('editedAt', null)))
         && resource.data.authorUid == request.auth.uid
         // The name the server stamped stays as it stamped it. A create may not
         // carry one at all (the create rule's list leaves it out).
@@ -1083,6 +1099,13 @@ service cloud.firestore {
     // Stated rather than left to the catch-all, so the denial is a decision on
     // the page and not an absence.
     match /reports/{reportId} {
+      allow read, write: if false;
+    }
+
+    // ---- The weekly email's records ----
+    // Who was sent which week's, written by the server alone: a client that
+    // could write one could keep an admin's email from being sent.
+    match /digests/{path=**} {
       allow read, write: if false;
     }
 

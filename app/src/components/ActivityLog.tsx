@@ -101,20 +101,22 @@ export function ActivityLog({
       {entries.map((e) => (
         <Row key={e.id} style={styles.row}>
           <View style={[styles.tick, { backgroundColor: t.border.strong }]} />
-          <Hint>
-            <ActivityActor name={e.actorName ?? nameFor(e.actorUid)} via={e.via} />
-            {' '}
-            {e.type === null
-              ? 'made a change'
-              : describeActivity(
-                  { type: e.type, from: e.from, to: e.to },
-                  nameFor,
-                  columnNameFor,
-                  cardTitleFor,
-                  laneNameFor,
-                )}{' '}
-            · {when(e.at)}
-          </Hint>
+          <View style={styles.text}>
+            <Hint>
+              <ActivityActor name={e.actorName ?? nameFor(e.actorUid)} via={e.via} />
+              {' '}
+              {e.type === null
+                ? 'made a change'
+                : describeActivity(
+                    { type: e.type, from: e.from, to: e.to },
+                    nameFor,
+                    columnNameFor,
+                    cardTitleFor,
+                    laneNameFor,
+                  )}{' '}
+              · {when(e.at)}
+            </Hint>
+          </View>
         </Row>
       ))}
     </View>
@@ -124,5 +126,7 @@ export function ActivityLog({
 const styles = StyleSheet.create({
   list: { gap: space.xs },
   row: { alignItems: 'flex-start' },
+  // Lets the words shrink inside the row, so a name with no spaces wraps.
+  text: { flex: 1 },
   tick: { width: 6, height: 6, borderRadius: radius.pill, marginTop: 6 },
 });

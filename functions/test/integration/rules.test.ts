@@ -612,6 +612,19 @@ describe('operator state (meta/*)', () => {
   });
 });
 
+describe('the weekly email’s records', () => {
+  it('are closed to everybody, an admin included', async () => {
+    await env.withSecurityRulesDisabled(async (c) => {
+      await setDoc(doc(c.firestore(), 'digests/2026-12-20/sent/admin1'), { status: 'sent' });
+    });
+    const admin = env.authenticatedContext('admin1', { role: 'admin', status: 'active', email: 'admin1@oursabeel.com', email_verified: true }).firestore();
+    for (const path of ['digests/2026-12-20', 'digests/2026-12-20/sent/admin1']) {
+      await assertFails(getDoc(doc(admin, path)));
+      await assertFails(setDoc(doc(admin, path), { status: 'sent' }));
+    }
+  });
+});
+
 describe('reports', () => {
   // Report a problem stores every report at `reports/{id}`, written by the
   // reportProblem callable through the Admin SDK and read by nobody in the

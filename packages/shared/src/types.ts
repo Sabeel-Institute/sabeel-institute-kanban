@@ -36,7 +36,9 @@ export type NotifyEvent =
   /** A card arrived in a column, or on a board with lanes a lane, you watch. */
   | 'columnArrival'
   | 'dueSoon'
-  | 'newUserPending';
+  | 'newUserPending'
+  /** Not a notice but an email, on the same switches (functions/src/digest.ts). */
+  | 'weeklyDigest';
 
 export interface UserDoc {
   displayName: string;
@@ -127,6 +129,11 @@ export interface LabelDoc {
   color: string;
   createdAt: number;
   createdBy: string;
+  /** Who last renamed or recoloured it, and when; absent until somebody does. */
+  updatedBy?: string;
+  updatedAt?: number;
+  /** The time of the latest write an agent made, as on a board. */
+  agentAt?: number;
 }
 
 /** A label document with its id, which is what every consumer actually holds. */
@@ -340,6 +347,12 @@ export interface CardDoc {
   /** Changes only on an MCP write. Matches updatedAt for that write. */
   agentAt?: number;
   /**
+   * When the server last changed the card as part of something larger: its label
+   * was deleted, or its assignee was taken off the board. The history has a line
+   * for it; Stats counts the larger change alone. The server's to write.
+   */
+  sweptAt?: number;
+  /**
    * When a comment or a file last moved on this card. TRIGGER-OWNED — rules pin
    * it across a client update, exactly as `attachmentCount` is pinned.
    *
@@ -376,6 +389,8 @@ export interface CommentDoc {
   mentionUids: string[];
   createdAt: number;
   editedAt?: number;
+  /** The `editedAt` of the latest edit an agent made, as on a card. */
+  agentAt?: number;
 }
 
 /**
@@ -538,12 +553,24 @@ export type StatsCounter =
   | 'bytesRemoved';
 
 /**
+ * Counts kept per person, as uid -> count. The total is their sum, never stored
+ * beside them, so the two cannot disagree.
+ */
+export type StatsPersonCounter =
+  | 'changesBy'
+  /** The part of `changesBy` that was made by the person's agent; the rest was by hand. */
+  | 'agentChangesBy'
+  /** Tool calls, not changes: one call can change many cards, or none. */
+  | 'agentReadsBy'
+  | 'agentWritesBy';
+
+/**
  * One day's activity for one scope.
  *
  * Every field is optional and only written when non-zero, so a quiet day costs
  * nothing and a quiet month is a nearly empty document.
  */
-export type StatsDay = Partial<Record<StatsCounter, number>> & {
+export type StatsDay = Partial<Record<StatsCounter, number>> & Partial<Record<StatsPersonCounter, Record<string, number>>> & {
   /**
    * Who did anything at all that day — not a count.
    *
@@ -589,6 +616,8 @@ export interface StatsMonthDoc {
 export interface StatsRootDoc {
   bytesStored: number;
   filesStored: number;
+  /** The first day the per-person counters ran (`YYYY-MM-DD`). Nothing before it is zero: it is unknown. */
+  countedSince?: string;
 }
 
 /** Trigger-written only. Clients have no write access at all. */

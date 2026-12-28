@@ -10,6 +10,7 @@ import { Client as CurrentClient, StreamableHTTPClientTransport as CurrentTransp
 // The library agents connected with before the current version: a genuine old client.
 import { Client } from '@modelcontextprotocol/sdk/client/index.js';
 import { StreamableHTTPClientTransport } from '@modelcontextprotocol/sdk/client/streamableHttp.js';
+import { todayInOrgTz } from '@sabeel/shared';
 import { adminDb, callFunction, functionsOrigin, idTokenFor, makeUser, shutdown, stays, waitFor } from './emulatorClient';
 
 const ME = 'mcp_me';
@@ -861,5 +862,127 @@ describe('agents on every version of the protocol', () => {
     // Without the dialect the library names in each, which says nothing about a tool.
     const held = tools.map(({ inputSchema, ...tool }) => ({ ...tool, inputSchema: { ...(inputSchema as object), $schema: undefined } }));
     await expect(`${JSON.stringify(held, null, 2)}\n`).toMatchFileSnapshot('mcpTools.json');
+  });
+});
+
+describe('Stats, for agents', () => {
+  const ADMIN = 'mcp_stats_admin';
+  const agentDay = async (uid: string) => {
+    const today = todayInOrgTz();
+    const day = (await adminDb().doc(`stats/_agents/months/${today.slice(0, 7)}`).get()).data()?.days?.[today.slice(8, 10)] ?? {};
+    return { reads: (day.agentReadsBy?.[uid] as number) ?? 0, writes: (day.agentWritesBy?.[uid] as number) ?? 0 };
+  };
+
+  beforeAll(async () => {
+    await makeUser({ uid: ADMIN, email: 'mcpstats@oursabeel.com', role: 'admin', status: 'active', displayName: 'Ada' });
+  });
+
+  it('is offered to admins and to nobody else', async () => {
+    const names = async (uid: string) =>
+      (await (await connect((await signIn(uid)).access_token)).listTools()).tools.map((t) => t.name);
+    const admin = await names(ADMIN);
+    const member = await names(ME);
+    expect(admin).toContain('query_stats');
+    expect(member).toContain('query_boards');
+    expect(admin.filter((n) => !member.includes(n))).toEqual(['query_stats']);
+    const client = await connect((await signIn(ME)).access_token);
+    const said = await client.callTool({ name: 'query_stats', arguments: {} }).catch((e: Error) => ({ isError: true, message: e.message }));
+    expect(said.isError).toBe(true);
+  });
+
+  it('counts a call that worked, as a read or a write, once', async () => {
+    const client = await connect((await signIn(ME)).access_token);
+    const made = parsed(await client.callTool({ name: 'add_card', arguments: { board: 'Agent Board', column: 'To Do', title: 'Counted' } }));
+    const id = JSON.stringify(made).match(/"id":"([^"]+)"/)![1];
+    const start = await agentDay(ME);
+
+    await client.callTool({ name: 'query_boards', arguments: {} });
+    expect(await agentDay(ME)).toEqual({ reads: start.reads + 1, writes: start.writes });
+    // A preview changes nothing, so it reads; the same call without it writes.
+    await client.callTool({ name: 'move_cards', arguments: { card_ids: [id], column: 'Done', preview: true } });
+    expect(await agentDay(ME)).toEqual({ reads: start.reads + 2, writes: start.writes });
+    await client.callTool({ name: 'move_cards', arguments: { card_ids: [id], column: 'Done' } });
+    expect(await agentDay(ME)).toEqual({ reads: start.reads + 2, writes: start.writes + 1 });
+    // A refusal did nothing and counts as nothing.
+    const refused = await client.callTool({ name: 'move_cards', arguments: { card_ids: [id], column: 'No such column' } });
+    expect(refused.isError).toBe(true);
+    expect(await agentDay(ME)).toEqual({ reads: start.reads + 2, writes: start.writes + 1 });
+  });
+
+  it('knows each kind of change an agent made from one made by hand', async () => {
+    const maker = 'mcp_stats_maker';
+    await makeUser({ uid: maker, email: 'mcpstatsmaker@oursabeel.com', role: 'organizer', status: 'active', displayName: 'Maker' });
+    const client = await connect((await signIn(maker)).access_token);
+    const call = async (name: string, args: Record<string, unknown>) => parsed(await client.callTool({ name, arguments: args }));
+    const today = todayInOrgTz();
+    const counted = (what: string, all: number, agent: number, board: string) =>
+      waitFor(what, async () => {
+        const day = (await adminDb().doc(`stats/${board}/months/${today.slice(0, 7)}`).get()).data()?.days?.[today.slice(8, 10)] ?? {};
+        return day.changesBy?.[maker] === all && (day.agentChangesBy?.[maker] ?? 0) === agent ? true : undefined;
+      });
+
+    const { id: board } = await call('create_board', { name: 'By agent or hand' });
+    await counted('the board', 1, 1, board);
+    await call('update_board', { board, labels: { add: [{ name: 'Theirs' }] } });
+    await counted('a label made', 2, 2, board);
+    await call('update_board', { board, labels: { edit: [{ label: 'Theirs', name: 'Ours' }] } });
+    await counted('a label renamed', 3, 3, board);
+    await call('write_board_notes', { board, text: 'Hello', version: 0 });
+    await counted('the notes', 4, 4, board);
+    const card = JSON.stringify(await call('add_card', { board, column: 'To Do', title: 'One' })).match(/"id":"([^"]+)"/)![1];
+    await counted('a card', 5, 5, board);
+    const { commented } = await call('comment', { card_id: card, text: 'Hi' });
+    await counted('a comment', 6, 6, board);
+    await call('comment', { card_id: card, comment_id: commented, text: 'Hello' });
+    await counted('a comment edited', 7, 7, board);
+    await call('update_card', { card_id: card, title: 'Two' });
+    await counted('a card edit', 8, 8, board);
+    // The same card and label by hand: the agent's mark is still on both.
+    await adminDb().doc(`cards/${card}`).update({ title: 'Three', updatedBy: maker, updatedAt: Date.now() + 5 });
+    await counted('a card edit by hand', 9, 8, board);
+    await adminDb().doc(`cards/${card}/comments/${commented}`).update({ body: 'By hand', editedAt: Date.now() + 5 });
+    await counted('a comment edited by hand', 10, 8, board);
+    const label = (await adminDb().collection('labels').where('boardId', '==', board).get()).docs[0].ref;
+    await label.update({ name: 'By hand', updatedBy: maker, updatedAt: Date.now() + 5 });
+    await counted('a label renamed by hand', 11, 8, board);
+  });
+
+  it('answers what the counters hold, with names, boards and the split', async () => {
+    const month = { scope: 'mcp_b1', month: '2026-05' };
+    await adminDb().doc('stats/mcp_b1/months/2026-05').set({ ...month, days: { '04': { comments: 3, actors: [ME], changesBy: { [ME]: 4 } }, '05': { comments: 2, actors: [ME, OTHER], changesBy: { [OTHER]: 1 } } } });
+    await adminDb().doc('stats/_all/months/2026-05').set({ ...month, scope: '_all', days: { '04': { comments: 3, actors: [ME], changesBy: { [ME]: 4 } }, '05': { comments: 2, actors: [ME, OTHER], changesBy: { [OTHER]: 1 } } } });
+    await adminDb().doc('stats/_agents/months/2026-05').set({ ...month, scope: '_agents', days: { '05': { agentReadsBy: { [ME]: 6, [OTHER]: 1 }, agentWritesBy: { [ME]: 2 } } } });
+    const root = adminDb().doc('stats/_all');
+    const since = (await root.get()).get('countedSince');
+    await root.set({ countedSince: '2026-05-05' }, { merge: true });
+    try {
+      const client = await connect((await signIn(ADMIN)).access_token);
+      const said = parsed(await client.callTool({
+        name: 'query_stats',
+        arguments: { measures: ['comments', 'activePeople', 'changes', 'agentActions'], from: '2026-05-04', to: '2026-05-05', by: 'day' },
+      }));
+      const [comments, active, changes, agents] = said.measures;
+      expect(comments).toMatchObject({ total: 5, periods: [{ from: '2026-05-04', count: 3 }, { from: '2026-05-05', count: 2 }], boards: [{ board: 'Agent Board', count: 5 }] });
+      expect(active).toMatchObject({ total: 2, people: ['Mona', 'Otto'] });
+      // The day before counting began is unknown, so it is not given as a figure.
+      expect(changes.periods).toEqual([{ from: '2026-05-05', to: '2026-05-05', count: 1 }]);
+      expect(agents).toMatchObject({
+        total: 9,
+        periods: [{ from: '2026-05-05', count: 9, reads: 7, writes: 2 }],
+        people: [{ name: 'Mona', count: 8, reads: 6, writes: 2 }, { name: 'Otto', count: 1, reads: 1, writes: 0 }],
+      });
+      expect(agents.boards).toBeUndefined();
+      expect(said).toMatchObject({ board: 'All boards', counted_since: '2026-05-05' });
+      const early = await client.callTool({ name: 'query_stats', arguments: { from: '2024-01-01', to: '2026-05-05' } });
+      expect(early.isError).toBe(true);
+    } finally {
+      await root.set({ countedSince: since ?? FieldValue.delete() }, { merge: true });
+    }
+  });
+
+  it('query_stats says the same thing to every admin’s agent', async () => {
+    const { tools } = await (await connect((await signIn(ADMIN)).access_token)).listTools();
+    const { inputSchema, ...tool } = tools.find((t) => t.name === 'query_stats')!;
+    await expect(`${JSON.stringify({ ...tool, inputSchema: { ...inputSchema, $schema: undefined } }, null, 2)}\n`).toMatchFileSnapshot('mcpStatsTool.json');
   });
 });

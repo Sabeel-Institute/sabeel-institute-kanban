@@ -3,7 +3,6 @@ import {
   arrayRemove,
   arrayUnion,
   collection,
-  deleteDoc,
   doc,
   getDoc,
   getDocs,
@@ -14,6 +13,7 @@ import {
   where,
   writeBatch,
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import {
   compareRank,
   needsRerank,
@@ -30,7 +30,7 @@ import {
   reopenCandidates,
   type ParentState,
 } from '@sabeel/shared';
-import { db } from './firebase';
+import { db, functions } from './firebase';
 import { useLiveDoc, useLiveQuery } from './liveQuery';
 import type { SessionUser } from './session';
 
@@ -402,8 +402,13 @@ export async function restoreCard(
   return { movedTo: target.name };
 }
 
+/** Delete cards for good, by the server, which records who did (functions/src/deletes.ts). */
+async function deleteCards(cardIds: string[]): Promise<void> {
+  await httpsCallable(functions, 'deleteCards')({ cardIds });
+}
+
 export async function deleteCard(cardId: string): Promise<void> {
-  await deleteDoc(cardRef(cardId));
+  await deleteCards([cardId]);
 }
 
 // ---- Bulk actions ---------------------------------------------------------
@@ -477,13 +482,9 @@ export async function bulkArchive(
   await batch.commit();
 }
 
-/** This board's owners and admins only — rules enforce it on the bulk path too. */
+/** This board's owners and admins only. All of them go, or none does. */
 export async function bulkDelete(cards: readonly Card[]): Promise<void> {
-  const batch = writeBatch(db);
-  for (const c of cards) {
-    batch.delete(cardRef(c.id));
-  }
-  await batch.commit();
+  await deleteCards(cards.map((c) => c.id));
 }
 
 /** Add or remove one person across a selection. */

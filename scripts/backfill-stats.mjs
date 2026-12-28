@@ -22,6 +22,13 @@
  * rather than resetting it. A repair tool that destroys the one series with no
  * other source is not a repair tool.
  *
+ * Nor what was only ever counted as it happened, which a re-run leaves as it
+ * is: each person's changes (`changesBy`, `agentChangesBy`), and what agents did (the
+ * `_agents` scope, never read or written here). And nobody recorded who edited
+ * or deleted a comment before its last edit, deleted a card, or changed a
+ * label, so the people active on a rebuilt day are the ones the documents name
+ * PLUS the ones already stored: a rebuild adds people and never drops one.
+ *
  * SAFETY
  *  - `--dry-run` is the DEFAULT. Writing requires `--write`.
  *  - It only ever writes under `stats/**`. Cards, comments, boards and
@@ -72,14 +79,14 @@ function dayBucket(scope, dayKey) {
   return days.get(dd);
 }
 
-/** Record into the board's bucket AND the org-wide roll-up, as the trigger does. */
+/** Record into the board's bucket AND the org-wide roll-up, as the trigger does; null is no board. */
 function add(boardId, ms, field, by, actorUid) {
-  if (!boardId || !Number.isFinite(ms)) return;
+  if (boardId === undefined || boardId === '' || !Number.isFinite(ms)) return;
   const dayKey = dayKeyFor(ms);
   // The live triggers own today. Rebuilding it here would race them and could
   // wipe counts recorded seconds earlier.
   if (dayKey >= TODAY) return;
-  for (const scope of [boardId, STATS_ALL_SCOPE]) {
+  for (const scope of boardId === null ? [STATS_ALL_SCOPE] : [boardId, STATS_ALL_SCOPE]) {
     const b = dayBucket(scope, dayKey);
     if (field) b[field] = (b[field] ?? 0) + by;
     if (actorUid && actorUid !== UNKNOWN_ACTOR) b.actors.add(actorUid);
@@ -116,6 +123,7 @@ for (const d of comments.docs) {
   const boardId = boardOf.get(cardId);
   if (!boardId) continue; // the card is gone; nothing to attribute it to
   add(boardId, c.createdAt, 'comments', 1, c.authorUid);
+  if (c.editedAt) add(boardId, c.editedAt, null, 0, c.authorUid);
   commentCount++;
 }
 
@@ -155,6 +163,23 @@ for (const d of activity.docs) {
     // "active people" broader than the six charted metrics.
     add(boardId, a.at, null, 0, a.actorUid);
   }
+}
+
+// ---- Boards, their notes and labels (who was active) ------------------------
+for (const d of activity.docs) {
+  // boards/{boardId}/activity/{id}; a card's own was read above.
+  if (d.ref.parent.parent?.parent.id !== 'boards') continue;
+  add(d.ref.parent.parent.id, d.data().at, null, 0, d.data().actorUid);
+}
+const versions = await db.collectionGroup('versions').get();
+for (const d of versions.docs) {
+  // boards/{boardId}/notes/{noteId}/versions/{version}
+  add(d.ref.parent.parent?.parent.parent?.id, d.data().at, null, 0, d.data().by);
+}
+for (const d of (await db.collection('labels').get()).docs) {
+  const l = d.data();
+  add(l.boardId ?? null, l.createdAt, null, 0, l.createdBy);
+  if (l.updatedAt) add(l.boardId ?? null, l.updatedAt, null, 0, l.updatedBy);
 }
 
 // ---- Self-check ------------------------------------------------------------
@@ -245,8 +270,16 @@ for (const [scope, months] of buckets) {
         // it would do it quietly: the numbers would move, so it would look like
         // the repair working. Everything else here is reconstructable and is
         // deliberately overwritten.
-        if (v?.bytesRemoved && next[dd]) next[dd].bytesRemoved = v.bytesRemoved;
-        else if (v?.bytesRemoved) next[dd] = { bytesRemoved: v.bytesRemoved };
+        // Each person's changes have no other source either, and nor do some
+        // of the people active (see the header).
+        const kept = {
+          ...(v?.bytesRemoved ? { bytesRemoved: v.bytesRemoved } : {}),
+          ...(v?.changesBy ? { changesBy: v.changesBy } : {}),
+          ...(v?.agentChangesBy ? { agentChangesBy: v.agentChangesBy } : {}),
+        };
+        const actors = [...new Set([...(next[dd]?.actors ?? []), ...(v?.actors ?? [])])].sort();
+        if (actors.length) kept.actors = actors;
+        if (Object.keys(kept).length) next[dd] = { ...next[dd], ...kept };
       }
       await ref.set({ scope, month, days: next }, { merge: false });
     }

@@ -105,12 +105,18 @@ export function BulkBar({
     setMoveLaneId('');
   }
 
+  /**
+   * The cards leave the board before the server answers, so someone may have
+   * ticked others, or opened a mode for them, by the time `fn` is done. Only
+   * what it acted on is unticked, and only its own mode closed.
+   */
   async function run(fn: () => Promise<unknown>) {
+    const acted = [...selection.ids];
     setBusy(true);
     try {
       await fn();
-      selection.clear();
-      toIdle();
+      selection.deselect(acted);
+      if (mode !== 'idle') toIdle();
     } catch (e) {
       onError(toUserMessage(e, 'bulkBar'));
     } finally {

@@ -97,8 +97,9 @@ export const removeBoardMember = onCall({ secrets: [sentryDsn] }, guarded(async 
     const changedCards = new Map([...assigned.docs, ...subscribed.docs].map((card) => [card.id, card.ref]));
     for (const [id, ref] of changedCards) {
       tx.update(ref, {
-        // Subscription alone is not an edit or activity on the card.
-        ...(assignedIds.has(id) ? { assigneeUids: FieldValue.arrayRemove(uid), updatedBy: actor.uid, updatedAt: now } : {}),
+        // Subscription alone is not an edit or activity on the card. The removal
+        // is one change, counted by the board's own write.
+        ...(assignedIds.has(id) ? { assigneeUids: FieldValue.arrayRemove(uid), updatedBy: actor.uid, updatedAt: now, sweptAt: now } : {}),
         ...(subscribedIds.has(id) ? { subscriberUids: FieldValue.arrayRemove(uid) } : {}),
       });
     }
@@ -525,7 +526,7 @@ export async function cloneBoardFor(
   if (made !== null) {
     // Once, for the whole clone: the cards are stamped SYSTEM_ACTOR, which keeps
     // the per-card Stats increments of onCardWritten out of them (boardClone).
-    await recordStat(cloneId, now, { cardsCreated: made }, actor.uid);
+    await recordStat(cloneId, now, { cardsCreated: made }, actor.uid, via);
     logger.info('Cloned board', { from: boardId, to: cloneId, cards: made, actorUid: actor.uid });
   }
   // The name the board HAS, which differs from the one asked for when an

@@ -9,6 +9,7 @@ export { beforeSignIn, beforeSignUp } from './signUpGate';
 export { accountExists } from './accountExists';
 export { acceptRules } from './acceptRules';
 export { reportProblem } from './reports';
+export { weeklyDigest } from './digest';
 export { setUserAccess } from './users';
 export {
   removeBoardMember,
@@ -18,7 +19,8 @@ export {
   boardsSolelyOwnedBy,
   cloneBoard,
 } from './boards';
-export { countLabelUsage, deleteLabel } from './labels';
+export { countLabelUsage, deleteLabel, onLabelWritten } from './labels';
+export { deleteCards, deleteComment } from './deletes';
 export { onCommentWritten } from './comments';
 export { onCardWritten } from './activity';
 export { onCardBoardCount } from './boardCardCount';

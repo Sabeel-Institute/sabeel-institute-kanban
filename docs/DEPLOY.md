@@ -85,6 +85,9 @@ In place for `sabeel-institute-kanban`; every deploy assumes them:
      runs as. Without the grant a report is still stored, its `mail.status` is
      `failed` and `mail.error` begins "signing the delegation token: HTTP 403".
 
+   `weeklyDigest` (Mondays at 08:00 in Houston) sends the same way, as the same
+   account, and needs nothing more. What it did is in `digests/{week}/sent`.
+
 A new project instead: the consoles in `TODO.md` § B–D, then § First admin
 below.
 

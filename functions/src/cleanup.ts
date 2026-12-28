@@ -62,7 +62,8 @@ export const onCardDeleted = onDocumentDeleted(
     //
     // No actor: the deleted document's `updatedBy` is whoever last EDITED the
     // card, not necessarily whoever deleted it, and a guess here would put the
-    // wrong person into "active people". `recordStat` skips `actors` on ''.
+    // wrong person into "active people". `recordStat` names nobody on '', and
+    // the `deleteCard` callable, which knows who asked, counts the change.
     if (doomed.length > 0) {
       await recordStat(
         (event.data?.data()?.boardId as string) ?? '',

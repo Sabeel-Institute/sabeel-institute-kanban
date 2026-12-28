@@ -4,6 +4,7 @@ import { guardedEvent, sentryDsn } from './sentry';
 import { getFirestore } from 'firebase-admin/firestore';
 import { storedName } from './names';
 import { agentAttribution } from './agentActivity';
+import { recordStat } from './stats';
 import {
   withCleanExtras,
   CLONED_ENTRY_ID,
@@ -38,16 +39,15 @@ export const onBoardWritten = onDocumentWritten(
     const before = raw(event.data?.before);
     const after = raw(event.data?.after);
 
+    const { boardId } = event.params;
     const changes = diffBoard(before, after);
-    if (changes.length === 0) return;
+    const actorUid = boardChangeActor(before, after);
+    if (changes.length === 0 && !actorUid) return;
 
     const db = getFirestore();
     // A clone's history opens with "cloned from", which `cloneBoard` wrote
     // with the board; a "created" line beside it would say the same twice.
-    if (!before && (await db.doc(`boards/${event.params.boardId}/activity/${CLONED_ENTRY_ID}`).get()).exists) {
-      return;
-    }
-    const actorUid = boardChangeActor(before, after);
+    if (!before && (await db.doc(`boards/${boardId}/activity/${CLONED_ENTRY_ID}`).get()).exists) return;
     // The name as it is NOW, stored: an admin who is not on the board has no
     // profile there, and nobody's profile survives their leaving it.
     const actorName = await storedName(actorUid);
@@ -65,8 +65,14 @@ export const onBoardWritten = onDocumentWritten(
       const fields = Object.fromEntries(
         Object.entries(entry).filter(([, v]) => v !== undefined),
       );
-      batch.set(db.doc(`boards/${event.params.boardId}/activity/${idBase}-${i}`), fields);
+      batch.set(db.doc(`boards/${boardId}/activity/${idBase}-${i}`), fields);
     });
     await batch.commit();
+
+    // Usage counters, last, so a retry for the history above counts nothing
+    // twice. Every save a person makes stamps the board, whether or not the
+    // history has a line for it; the server's own writes (the card count) do
+    // not. A clone returned above: `cloneBoard` counted it.
+    if (actorUid) await recordStat(boardId, Date.now(), {}, actorUid, attribution.via);
   }),
 );

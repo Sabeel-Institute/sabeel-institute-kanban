@@ -33,6 +33,7 @@
         "test/**/*.test.ts"
       ],
       "project": [
+        "*.mjs",
         "src/**/*.ts",
         "test/**/*.ts"
       ],

@@ -185,21 +185,14 @@ function SignedInRoutes({ user }: { user: SessionUser }) {
   usePushOpens(user.uid);
   const screen = renderScreen(route, user);
 
-  if (isWide) {
-    return (
-      <View style={styles.row}>
-        <AppNav user={user} variant="rail" />
-        <NavClaimedEdgesContext.Provider value={LEFT_CLAIMED}>
-          <View style={styles.fill}>{screen}</View>
-        </NavClaimedEdgesContext.Provider>
-      </View>
-    );
-  }
-
-  const showBar = isTabRoot(route.name);
+  // One tree for both widths, the screen in the same place in each: a second
+  // tree would mount the screen anew when a window is resized across the width,
+  // and lose what was typed in it (issue #236).
+  const showBar = !isWide && isTabRoot(route.name);
   return (
-    <View style={styles.fill}>
-      <NavClaimedEdgesContext.Provider value={showBar ? BOTTOM_CLAIMED : NO_EDGES}>
+    <View style={isWide ? styles.row : styles.fill}>
+      {isWide ? <AppNav user={user} variant="rail" /> : null}
+      <NavClaimedEdgesContext.Provider value={isWide ? LEFT_CLAIMED : showBar ? BOTTOM_CLAIMED : NO_EDGES}>
         <View style={styles.fill}>{screen}</View>
       </NavClaimedEdgesContext.Provider>
       {showBar ? <AppNav user={user} variant="bar" /> : null}

@@ -1,14 +1,14 @@
 import {
   collection,
-  deleteDoc,
   doc,
   orderBy,
   query,
   setDoc,
   updateDoc,
 } from 'firebase/firestore';
+import { httpsCallable } from 'firebase/functions';
 import { commentMentions, newCommentDoc, type CommentDoc, type MentionCandidate } from '@sabeel/shared';
-import { db } from './firebase';
+import { db, functions } from './firebase';
 import { useLiveQuery } from './liveQuery';
 import type { SessionUser } from './session';
 
@@ -103,6 +103,7 @@ export async function editComment(params: {
   });
 }
 
+/** Delete a comment and its files, by the server, which records who did (functions/src/deletes.ts). */
 export async function deleteComment(cardId: string, commentId: string): Promise<void> {
-  await deleteDoc(commentRef(cardId, commentId));
+  await httpsCallable(functions, 'deleteComment')({ cardId, commentId });
 }

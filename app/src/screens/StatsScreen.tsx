@@ -1,13 +1,18 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
 import {
+  STATS_AGENTS_SCOPE,
   STATS_ALL_SCOPE,
   STATS_METRICS,
+  STATS_PERSON_PARTS,
   actorsBetween,
   aggregate,
   formatBytes,
+  isAgentMetric,
+  isPersonMetric,
   monthKeysBetween,
   monthsBack,
+  peopleBetween,
   startOfWeek,
   todayInOrgTz,
   toDailySeries,
@@ -16,6 +21,7 @@ import {
   type StatsDayEntry,
   type StatsMetric,
   type StatsMonthDoc,
+  type StatsDrawnCounter,
   type StatsPoint,
 } from '@sabeel/shared';
 import { useMyBoards, useArchivedBoards } from '../boards';
@@ -27,6 +33,7 @@ import {
 } from '../stats';
 import { setStatsControl, setStatsView, useStatsView } from '../statsView';
 import type { SessionUser } from '../session';
+import { useAllUsers } from '../users';
 import { Sheet, SheetOption } from '../components/Sheet';
 import type { Scroller } from '../components/KeyboardScroll';
 import { useNav } from '../nav';
@@ -111,7 +118,9 @@ export function StatsScreen({ user }: { user: SessionUser }) {
 
   const active = useMyBoards(user);
   const archived = useArchivedBoards(user);
-  const months = useStatsMonths(scope, from, today);
+  const users = useAllUsers();
+  const agents = isAgentMetric(metric);
+  const months = useStatsMonths(agents ? STATS_AGENTS_SCOPE : scope, from, today);
   const totals = useStoredTotals();
 
   /**
@@ -134,26 +143,21 @@ export function StatsScreen({ user }: { user: SessionUser }) {
   const boardsIncomplete = active.status !== 'ready' || archived.status !== 'ready';
 
   /**
-   * uid → name, from the boards' own member profiles.
+   * uid → name, from the people list and the boards' own member profiles.
    *
-   * NOT `users/*`. This screen is admin-only, so that collection is readable
-   * here — it is simply the wrong source: `memberProfiles` is already
-   * denormalised onto every board this screen has loaded, so resolving a name
-   * costs nothing, while listing the directory is a second query that still
-   * misses anyone whose account was deleted.
-   *
-   * It misses routinely rather than exceptionally, which is why the panel has a
-   * fallback rather than an assertion: an admin may act on a board they are not
-   * a member of, and anyone removed from a board stays in that board's history
-   * for good.
+   * Both, because each misses people the other has: an admin may act on a board
+   * they are not on, and use an agent while on none, and a board keeps the
+   * profile of somebody whose account is gone. The panel still has a fallback:
+   * a name may be in neither.
    */
   const nameByUid = useMemo(() => {
     const m = new Map<string, string>();
+    for (const u of users.data ?? []) if (u.displayName) m.set(u.uid, u.displayName);
     for (const b of [...(active.data ?? []), ...(archived.data ?? [])]) {
       for (const p of b.members) if (!m.has(p.uid)) m.set(p.uid, p.displayName);
     }
     return m;
-  }, [active.data, archived.data]);
+  }, [users.data, active.data, archived.data]);
 
   /**
    * The scope's own daily series, kept beside `points` because the breakdown
@@ -165,10 +169,14 @@ export function StatsScreen({ user }: { user: SessionUser }) {
     [months.data, from, today],
   );
 
+  const countedSince = totals.data?.countedSince;
   const points = useMemo(() => {
     const all = aggregate(series, bucketing, metric);
-    return all.slice(-WINDOW[bucketing]);
-  }, [series, bucketing, metric]);
+    // Before the per-person counters began, nothing was counted, which is not
+    // zero: those periods are left out rather than drawn empty.
+    const known = isPersonMetric(metric) ? all.filter((p) => countedSince !== undefined && p.end >= countedSince) : all;
+    return known.slice(-WINDOW[bucketing]);
+  }, [series, bucketing, metric, countedSince]);
 
   /**
    * The selected bucket, or null — never a stale key.
@@ -301,9 +309,9 @@ export function StatsScreen({ user }: { user: SessionUser }) {
           onChange={(b) => setStatsControl({ bucketing: b })}
         />
 
-        {/* One metric at a time. Six small charts stacked would each get about
-            forty points of height on a phone, and six horizontal scrollers on
-            one page fight the vertical scroll. */}
+        {/* One metric at a time. Small charts stacked would each get about
+            forty points of height on a phone, and as many horizontal scrollers
+            on one page fight the vertical scroll. */}
         <View style={styles.chipGroup}>
           {STATS_METRICS.map((m) => (
             <FilterChip
@@ -316,8 +324,11 @@ export function StatsScreen({ user }: { user: SessionUser }) {
         </View>
       </View>
 
-      {months.status === 'loading' ? (
+      {months.status === 'loading' || (isPersonMetric(metric) && totals.status === 'loading') ? (
         <Spinner label="Loading stats…" />
+      ) : isPersonMetric(metric) && totals.status === 'error' ? (
+        // Without the day counting began, a chart of none would be a guess.
+        <LoadError what="stats" code={totals.error} />
       ) : (
         // Chart and breakdown render TOGETHER, inside the one ready branch. As
         // siblings of the loading check, switching board would leave the
@@ -332,6 +343,12 @@ export function StatsScreen({ user }: { user: SessionUser }) {
             today={today}
             total={total}
             selected={selectedStart}
+            notes={[
+              ...(agents && scope !== STATS_ALL_SCOPE
+                ? ['Across all boards, whichever board is selected above: an agent can read several at once.']
+                : []),
+              ...(isPersonMetric(metric) && countedSince ? [`Counted since ${longDay(countedSince)}.`] : []),
+            ]}
             onSelect={(start) => {
               scrolledFor.current = null;
               setStatsView({ selectedStart: start });
@@ -491,6 +508,7 @@ function Chart({
   selected,
   onSelect,
   total,
+  notes,
 }: {
   points: StatsPoint[];
   metric: StatsMetric;
@@ -514,6 +532,8 @@ function Chart({
    * it.
    */
   total: number;
+  /** What the figures leave out, said under the chart whether or not it has bars. */
+  notes: string[];
 }) {
   const t = useTheme();
   const scroller = useRef<ScrollView>(null);
@@ -534,9 +554,23 @@ function Chart({
         <Hint>
           Try a wider view, another board, or a different measure.
         </Hint>
+        {notes.map((n) => <Hint key={n}>{n}</Hint>)}
       </Panel>
     );
   }
+
+  const parts = isPersonMetric(metric) ? STATS_PERSON_PARTS[metric] : [];
+  const stacked = parts.length > 1;
+  const partColor: Record<StatsDrawnCounter, string> = {
+    changesBy: t.chart.bar,
+    agentReadsBy: t.chart.agentReads,
+    agentWritesBy: t.chart.agentWrites,
+  };
+  /** The bar's own colour; a stack's is its parts'. */
+  const barColor = parts.length === 1 ? partColor[parts[0].counter] : t.chart.bar;
+  /** "9 reads, 3 writes", or nothing for a bar that is one number. */
+  const split = (p: StatsPoint) =>
+    stacked && p.parts && p.value > 0 ? ` (${describeParts(parts, p.parts)})` : '';
 
   const avail = Math.max(0, width - AXIS_W);
   // Size bars to however many should be visible at once — which is the whole
@@ -690,7 +724,7 @@ function Chart({
             key={p.start}
             accessibilityRole="button"
             accessibilityState={{ selected: isSel }}
-            accessibilityLabel={`${p.value} ${spec.noun}, ${describeBucket(p, bucketing)}${
+            accessibilityLabel={`${p.value} ${spec.noun}${split(p)}, ${describeBucket(p, bucketing)}${
               inProgress ? ', still in progress' : ''
             }`}
             onPress={() => onSelect(isSel ? null : p.start)}
@@ -712,11 +746,35 @@ function Chart({
                 style={[
                   styles.bar,
                   { height: h, width: barW },
-                  inProgress
-                    ? { backgroundColor: t.bg.surface, borderWidth: 2, borderColor: t.chart.bar }
-                    : { backgroundColor: isSel ? t.accent.base : t.chart.bar },
+                  stacked
+                    ? // The parts carry the colour, so selecting outlines them
+                      // rather than painting over what the bar is there to show.
+                      { overflow: 'hidden', ...(isSel ? { borderWidth: 2, borderColor: t.accent.base } : {}) }
+                    : inProgress
+                      ? { backgroundColor: t.bg.surface, borderWidth: 2, borderColor: barColor }
+                      : { backgroundColor: isSel ? t.accent.base : barColor },
                 ]}
-              />
+              >
+                {stacked && p.parts && h > 0
+                  ? // From the top down, so the first part stands on the baseline.
+                    parts
+                      .map((part, k) => ({ ...part, n: p.parts![k] }))
+                      .filter((part) => part.n > 0)
+                      .reverse()
+                      .map((part, k) => (
+                        <View
+                          key={part.counter}
+                          testID={`stats-part-${part.counter}`}
+                          style={[
+                            { flexGrow: part.n, flexBasis: 0, marginTop: k > 0 ? PART_GAP : 0 },
+                            inProgress
+                              ? { backgroundColor: t.bg.surface, borderWidth: 2, borderColor: partColor[part.counter] }
+                              : { backgroundColor: partColor[part.counter] },
+                          ]}
+                        />
+                      ))
+                  : null}
+              </View>
             </View>
             {/* A tick, because a label floating under a row of bars belongs to
                 whichever one the eye guesses. Two pixels of line removes the
@@ -767,7 +825,8 @@ function Chart({
       <View style={styles.readout}>
         {chosen ? (
           <Body>
-            {chosen.value} {spec.noun} · {describeBucket(chosen, bucketing)}
+            {chosen.value} {spec.noun}
+            {split(chosen)} · {describeBucket(chosen, bucketing)}
           </Body>
         ) : (
           <Hint>
@@ -776,6 +835,17 @@ function Chart({
           </Hint>
         )}
       </View>
+
+      {stacked ? (
+        <Row style={styles.legend}>
+          {parts.map((part) => (
+            <Row key={part.counter} style={styles.legendItem}>
+              <View style={[styles.swatch, { backgroundColor: partColor[part.counter] }]} />
+              <Hint>{part.label}</Hint>
+            </Row>
+          ))}
+        </Row>
+      ) : null}
 
       <View style={styles.chartRow} onLayout={onLayout}>
         {/* Value axis. Three references are enough to read a bar against and
@@ -873,6 +943,7 @@ function Chart({
       {points.some((p) => p.end >= today && p.start <= today) ? (
         <Hint>The outlined bar is the period so far, not a finished one.</Hint>
       ) : null}
+      {notes.map((n) => <Hint key={n}>{n}</Hint>)}
     </Panel>
   );
 }
@@ -1037,9 +1108,19 @@ const MONTH_NAMES = [
 ];
 
 /** Spoken and read-out form, e.g. "week of 26 Jul 2026". */
+function longDay(day: string): string {
+  const [y, m, d] = day.split('-');
+  return `${Number(d)} ${MONTH_NAMES[Number(m) - 1]} ${y}`;
+}
+
+/** "9 reads, 3 writes". */
+function describeParts(parts: readonly { label: string }[], values: readonly number[]): string {
+  return parts.map((part, i) => `${values[i]} ${part.label.toLowerCase()}`).join(', ');
+}
+
 function describeBucket(p: StatsPoint, bucketing: StatsBucketing): string {
-  const [y, m, d] = p.start.split('-');
-  const long = `${Number(d)} ${MONTH_NAMES[Number(m) - 1]} ${y}`;
+  const [y, m] = p.start.split('-');
+  const long = longDay(p.start);
   if (bucketing === 'day') return long;
   if (bucketing === 'week') return `week of ${long}`;
   return `${MONTH_NAMES[Number(m) - 1]} ${y}`;
@@ -1055,10 +1136,11 @@ function describeBucket(p: StatsPoint, bucketing: StatsBucketing): string {
  * cover the whole loaded year, which is a different question and a fan-out of
  * reads nobody asked for.
  *
- * It answers one of two questions depending on the metric. "Active people" is a
- * set of uids already in hand, so it answers WHO, and needs no read at all.
- * Every other metric is a count, so it answers WHERE — which boards, biggest
- * first, each one a way through to the board.
+ * It answers WHO, WHERE or both, depending on the metric. "Active people" and
+ * what agents did are kept per person, already in hand, so they list people and
+ * need no read. Changes are kept per person AND per board, so they list both.
+ * Every other metric is a count, so it lists boards, biggest first, each one a
+ * way through to the board.
  */
 function StatsDetail({
   point,
@@ -1109,7 +1191,8 @@ function StatsDetail({
    * every bar tap and thrown away unrendered. The render branches on the metric
    * two ways and only ever read one of them.
    */
-  const wantsBoards = allBoards && metric !== 'activePeople';
+  const listsBoards = metric !== 'activePeople' && !isAgentMetric(metric);
+  const wantsBoards = allBoards && listsBoards;
   const boardIds = useMemo(() => boards.map((b) => b.id).join(','), [boards]);
 
   /**
@@ -1180,9 +1263,7 @@ function StatsDetail({
   );
 
   const rows = useMemo(() => {
-    // Counters only. `activePeople` lists people rather than decomposing a
-    // number, so every row below it would be computed for nothing.
-    if (metric === 'activePeople') return [];
+    if (!listsBoards) return [];
     if (!allBoards) {
       // One scope, already subscribed — no read, and the row is still a way
       // through to the board it names.
@@ -1213,6 +1294,7 @@ function StatsDetail({
       // renders for no reason a reader could see.
       .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
   }, [
+    listsBoards,
     allBoards,
     fetched.status,
     byScope,
@@ -1225,20 +1307,24 @@ function StatsDetail({
     metric,
   ]);
 
-  const people = useMemo(
-    () =>
-      metric === 'activePeople'
-        ? actorsBetween(series, rangeFrom, rangeTo).map((uid) => ({
-            uid,
-            // Someone can act on a board and later be removed from it, and an
-            // admin can act on a board they were never a member of. Both are
-            // ordinary, so this is a fallback rather than an assertion — the
-            // same wording the assignee picker already uses for the same case.
-            name: nameByUid.get(uid) ?? 'Someone no longer on a board',
-          }))
-        : [],
-    [metric, series, rangeFrom, rangeTo, nameByUid],
-  );
+  const people = useMemo(() => {
+    // A fallback rather than an assertion: somebody can leave the kanban, and
+    // the work they did stays. The assignee picker says the same.
+    const name = (uid: string) => nameByUid.get(uid) ?? 'Someone no longer on a board';
+    if (metric === 'activePeople') {
+      return actorsBetween(series, rangeFrom, rangeTo).map((uid) => ({ uid, name: name(uid), figure: '' }));
+    }
+    if (!isPersonMetric(metric)) return [];
+    const parts = STATS_PERSON_PARTS[metric];
+    return peopleBetween(series, rangeFrom, rangeTo, metric)
+      .map((p) => ({
+        uid: p.uid,
+        name: name(p.uid),
+        value: p.value,
+        figure: parts.length > 1 ? `${p.value} (${describeParts(parts, p.parts)})` : String(p.value),
+      }))
+      .sort((a, b) => b.value - a.value || a.name.localeCompare(b.name));
+  }, [metric, series, rangeFrom, rangeTo, nameByUid]);
 
   /**
    * What the rows do NOT account for.
@@ -1279,7 +1365,7 @@ function StatsDetail({
    */
   const rowsSettled = !allBoards || fetched.status === 'ready';
   const unattributed =
-    metric === 'activePeople' || !rowsSettled
+    !listsBoards || !rowsSettled
       ? 0
       : Math.max(0, barValue - attributed);
 
@@ -1291,17 +1377,18 @@ function StatsDetail({
    * couple of centimetres. The bucket stays, because on a phone the readout can
    * be scrolled off by the time this panel is on screen.
    */
+  const listsPeople = metric === 'activePeople' || isPersonMetric(metric);
   const heading = `${
-    metric === 'activePeople' ? 'Who was active' : 'By board'
+    metric === 'activePeople' ? 'Who was active' : listsPeople ? 'By person' : 'By board'
   } · ${describeBucket(point, bucketing)}`;
 
   return (
     <Panel>
       <Heading>{heading}</Heading>
 
-      {metric === 'activePeople' ? (
+      {listsPeople ? (
         people.length === 0 ? (
-          <Hint>Nobody was active.</Hint>
+          <Hint>{metric === 'activePeople' ? 'Nobody was active.' : 'Nobody in this period.'}</Hint>
         ) : (
           // Not a touch target — there is no person screen to open — so these
           // rows are sized to their text rather than to the 44pt a tappable row
@@ -1309,12 +1396,18 @@ function StatsDetail({
           // a scroll.
           people.map((p) => (
             <Row key={p.uid} style={styles.personRow}>
-              <Body>{p.name}</Body>
+              <View style={styles.detailName}>
+                <Body>{p.name}</Body>
+              </View>
+              {p.figure ? <Body>{p.figure}</Body> : null}
             </Row>
           ))
         )
-      ) : (
+      ) : null}
+
+      {listsBoards ? (
         <>
+          {listsPeople ? <Heading>{`By board · ${describeBucket(point, bucketing)}`}</Heading> : null}
           {allBoards && fetched.status === 'loading' ? (
             <Spinner label="Loading the breakdown…" />
           ) : null}
@@ -1367,15 +1460,19 @@ function StatsDetail({
 
           {unattributed > 0 ? (
             <Row style={styles.detailRow}>
-              <Body>Boards not listed</Body>
+              {/* An institute label belongs to no board, and changing one is a change. */}
+              <Body>{metric === 'changes' ? 'On no listed board' : 'Boards not listed'}</Body>
               <Body>{unattributed}</Body>
             </Row>
           ) : null}
         </>
-      )}
+      ) : null}
     </Panel>
   );
 }
+
+/** Between the parts of a stacked bar, so they read as two without the colour. */
+const PART_GAP = 2;
 
 const styles = StyleSheet.create({
   detailRow: {
@@ -1390,7 +1487,10 @@ const styles = StyleSheet.create({
     minHeight: 44,
   },
   detailName: { flex: 1 },
-  personRow: { paddingVertical: space.xs },
+  personRow: { paddingVertical: space.xs, justifyContent: 'space-between', gap: space.sm },
+  legend: { gap: space.md },
+  legendItem: { gap: space.xs, alignItems: 'center' },
+  swatch: { width: 12, height: 12, borderRadius: 2 },
   between: { justifyContent: 'space-between' },
   picker: {
     flexDirection: 'row',

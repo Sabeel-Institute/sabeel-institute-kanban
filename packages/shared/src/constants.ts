@@ -223,6 +223,8 @@ const WEB_APP_ORIGIN = 'https://sabeel-institute-kanban.web.app';
 export const PRIVACY_URL = `${WEB_APP_ORIGIN}/privacy`;
 export const SUPPORT_URL = `${WEB_APP_ORIGIN}/support`;
 export const GET_APP_URL = `${WEB_APP_ORIGIN}/get-app`;
+/** The Stats screen, for the weekly email (`parseLinkTarget` opens it). */
+export const STATS_URL = `${WEB_APP_ORIGIN}/stats`;
 
 /**
  * The address an AI assistant connects to: the MCP server

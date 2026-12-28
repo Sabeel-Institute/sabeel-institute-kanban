@@ -63,9 +63,22 @@ to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 - Films: *Comments and mentions* (the paperclip beside *Comment*, a file on a
   posted comment) and *Attachments* (the card's list holds a comment's files).
 - Manual pictures: those that show a card's comment box.
-- **Deploy the rules and functions before any client**: the old rules refuse a
-  comment with no words. An older app shows such a comment empty, and deletes
+- **Deploy the rules, then the functions, then the clients.** The old rules refuse
+  a comment with no words, an agent's edit of a comment, and any later change to
+  a label or a card the new functions marked. Deploy Functions alone does not
+  deploy rules; nor may the rules go back once the functions are out. An older app shows such a comment empty, and deletes
   a comment without its files, which stay on the card.
+
+And for Stats (#231):
+
+- Manual pictures: *Stats* and the selected bar, on a phone and in a browser,
+  now with the Changes and agent measures.
+- **Bind `deleteCards` and `deleteComment` before the clients** (`docs/DEPLOY.md`,
+  "A new callable answers 403"): the app deletes cards and comments through
+  them, and stamps a label it changes. An older app's deletes and label renames
+  work and count for nobody.
+- Changes and agent actions count from the deploy. `scripts/backfill-stats.mjs`
+  adds the active people the documents name to earlier days.
 
 Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not

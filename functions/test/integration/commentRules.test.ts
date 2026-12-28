@@ -51,6 +51,12 @@ it('only an agent can mark a new comment and edits keep its original attribution
   await assertSucceeds(setDoc(agent, comment({ via: 'agent' })));
   await assertFails(updateDoc(app, { via: deleteField() }));
   await assertSucceeds(updateDoc(app, { body: 'Edited by the person' }));
+  // The same for an edit: only an agent marks one, with the edit's own time.
+  await assertFails(updateDoc(app, { body: 'x', editedAt: 5, agentAt: 5 }));
+  await assertFails(updateDoc(agent, { body: 'x', editedAt: 5, agentAt: 4 }));
+  await assertSucceeds(updateDoc(agent, { body: 'x', editedAt: 5, agentAt: 5 }));
+  await assertSucceeds(updateDoc(app, { body: 'By hand again', editedAt: 6 }));
+  await assertFails(updateDoc(app, { body: 'x', editedAt: 7, agentAt: deleteField() }));
 });
 
 beforeAll(async () => {

@@ -11,7 +11,7 @@
  * happened on, which happens once, server-side, at write time (`recordStat`).
  */
 import { addDays } from './due';
-import type { StatsCounter, StatsDay, StatsMonthDoc } from './types';
+import type { StatsCounter, StatsDay, StatsMonthDoc, StatsPersonCounter } from './types';
 
 /**
  * The scope id for the org-wide roll-up, written alongside every board's own
@@ -22,14 +22,49 @@ import type { StatsCounter, StatsDay, StatsMonthDoc } from './types';
  */
 export const STATS_ALL_SCOPE = '_all';
 
+/**
+ * The scope id for what agents did, for everybody. Apart from `_all`, so a
+ * burst of agent calls never contends with the counters every write moves.
+ */
+export const STATS_AGENTS_SCOPE = '_agents';
+
 export type StatsBucketing = 'day' | 'week' | 'month';
+
+/** Measures made of per-person counts: the total is the sum over everybody. */
+export type StatsPersonMetric = 'changes' | 'agentReads' | 'agentWrites' | 'agentActions';
 
 /**
  * What the chart can plot. `activePeople` is the odd one out — it is not stored,
  * it is the size of the union of `actors`, which is why aggregation below is
  * metric-aware rather than a generic sum.
  */
-export type StatsMetric = StatsCounter | 'activePeople';
+export type StatsMetric = StatsCounter | StatsPersonMetric | 'activePeople';
+
+/** The per-person counters a chart draws; what an agent changed is for the weekly email. */
+export type StatsDrawnCounter = Exclude<StatsPersonCounter, 'agentChangesBy'>;
+
+/**
+ * The stored maps behind each per-person measure, in the order a stacked bar
+ * draws them from the bottom. More than one is a stack.
+ */
+export const STATS_PERSON_PARTS: Record<StatsPersonMetric, readonly { counter: StatsDrawnCounter; label: string }[]> = {
+  changes: [{ counter: 'changesBy', label: 'Changes' }],
+  agentReads: [{ counter: 'agentReadsBy', label: 'Reads' }],
+  agentWrites: [{ counter: 'agentWritesBy', label: 'Writes' }],
+  agentActions: [
+    { counter: 'agentReadsBy', label: 'Reads' },
+    { counter: 'agentWritesBy', label: 'Writes' },
+  ],
+};
+
+export function isPersonMetric(metric: StatsMetric): metric is StatsPersonMetric {
+  return metric in STATS_PERSON_PARTS;
+}
+
+/** One agent query can span every board, so these have no figure for one board. */
+export function isAgentMetric(metric: StatsMetric): boolean {
+  return metric === 'agentReads' || metric === 'agentWrites' || metric === 'agentActions';
+}
 
 export const STATS_METRICS: {
   key: StatsMetric;
@@ -44,8 +79,12 @@ export const STATS_METRICS: {
   { key: 'cardsArchived', label: 'Cards archived', noun: 'cards archived' },
   { key: 'comments', label: 'Comments', noun: 'comments' },
   { key: 'activePeople', label: 'Active people', noun: 'people active' },
+  { key: 'changes', label: 'Changes', noun: 'changes' },
   { key: 'filesAdded', label: 'Files added', noun: 'files added' },
   { key: 'filesRemoved', label: 'Files removed', noun: 'files removed' },
+  { key: 'agentReads', label: 'Agent reads', noun: 'agent reads' },
+  { key: 'agentWrites', label: 'Agent writes', noun: 'agent writes' },
+  { key: 'agentActions', label: 'Agent actions', noun: 'agent actions' },
 ];
 
 /** The Sunday on or before `dayKey`. Calendar weeks, never a trailing 7 days. */
@@ -176,6 +215,7 @@ export function valueBetween(
   metric: StatsMetric,
 ): number {
   if (metric === 'activePeople') return actorSetBetween(series, from, to).size;
+  if (isPersonMetric(metric)) return partsBetween(series, from, to, metric).reduce((n, part) => n + part, 0);
   let sum = 0;
   for (const entry of series) {
     if (entry.day < from || entry.day > to) continue;
@@ -184,12 +224,69 @@ export function valueBetween(
   return sum;
 }
 
+/** A per-person measure's total over `[from..to]`, one number for each of its parts. */
+export function partsBetween(
+  series: readonly StatsDayEntry[],
+  from: string,
+  to: string,
+  metric: StatsPersonMetric,
+): number[] {
+  return STATS_PERSON_PARTS[metric].map(({ counter }) => {
+    let sum = 0;
+    for (const entry of series) {
+      if (entry.day < from || entry.day > to) continue;
+      for (const n of Object.values(entry.stats[counter] ?? {})) sum += n;
+    }
+    return sum;
+  });
+}
+
+export interface StatsPerson {
+  uid: string;
+  value: number;
+  /** What `value` is made of, in the measure's own order. */
+  parts: number[];
+}
+
+/** One per-person counter over `[from..to]`: uid -> count, only those with any. */
+export function personCounts(
+  series: readonly StatsDayEntry[],
+  from: string,
+  to: string,
+  counter: StatsPersonCounter,
+): Map<string, number> {
+  const byUid = new Map<string, number>();
+  for (const entry of series) {
+    if (entry.day < from || entry.day > to) continue;
+    for (const [uid, n] of Object.entries(entry.stats[counter] ?? {})) byUid.set(uid, (byUid.get(uid) ?? 0) + n);
+  }
+  return byUid;
+}
+
+/** Who is behind a per-person measure over `[from..to]`, the most first. */
+export function peopleBetween(
+  series: readonly StatsDayEntry[],
+  from: string,
+  to: string,
+  metric: StatsPersonMetric,
+): StatsPerson[] {
+  const counts = STATS_PERSON_PARTS[metric].map(({ counter }) => personCounts(series, from, to, counter));
+  return [...new Set(counts.flatMap((byUid) => [...byUid.keys()]))]
+    .map((uid) => {
+      const parts = counts.map((byUid) => byUid.get(uid) ?? 0);
+      return { uid, parts, value: parts.reduce((n, part) => n + part, 0) };
+    })
+    .sort((a, b) => b.value - a.value || a.uid.localeCompare(b.uid));
+}
+
 export interface StatsPoint {
   /** First day of the bucket — `YYYY-MM-DD`, whatever the bucketing. */
   start: string;
   /** Last day of the bucket. Equal to `start` for daily bucketing. */
   end: string;
   value: number;
+  /** A per-person measure's parts, which add up to `value`. */
+  parts?: number[];
 }
 
 /**
@@ -238,6 +335,10 @@ export function aggregate(
     // keeps a partial trailing bucket from claiming to end in the future, which
     // is what makes `[start, end]` a range you can re-query.
     const end = days.length > 0 ? days[days.length - 1].day : start;
+    if (isPersonMetric(metric)) {
+      const parts = partsBetween(days, start, end, metric);
+      return { start, end, value: parts.reduce((n, part) => n + part, 0), parts };
+    }
     return { start, end, value: valueBetween(days, start, end, metric) };
   });
 }

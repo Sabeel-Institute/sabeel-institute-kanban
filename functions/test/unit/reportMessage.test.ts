@@ -1,12 +1,7 @@
 import { describe, it, expect } from 'vitest';
 import { REPORT_FROM, REPORT_TO } from '@sabeel/shared';
-import {
-  composeReportMessage,
-  encodeWords,
-  escapeHtml,
-  formatMailbox,
-  type ReportForMail,
-} from '../../src/reportMessage';
+import { encodeWords, escapeHtml, formatMailbox } from '../../src/mailMessage';
+import { composeReportMessage, type ReportForMail } from '../../src/reportMessage';
 
 /**
  * What a report's email promises the administrators who read it: it reaches
