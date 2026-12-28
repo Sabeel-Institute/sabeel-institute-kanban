@@ -1194,12 +1194,24 @@ try {
   await admin
     .getByRole('checkbox', { name: 'Select Bulk two' })
     .click({ modifiers: ['Shift'] });
+  await admin.context().setOffline(true);
   await admin.getByRole('button', { name: 'Archive selected cards' }).click();
   await admin.getByText('Bulk two').waitFor({ state: 'detached', timeout: 20000 });
+  const ticked = admin.getByRole('checkbox', { name: 'Select Bulk three' });
+  await ticked.click();
   check('a bulk archive clears the selection off the board', true);
+  // The cards go before the server has answered. Held offline, a card ticked
+  // in between must still be ticked once the answer comes; Sara's board is the
+  // sign that it has.
+  await admin.context().setOffline(false);
+  await sara.getByText('Bulk two').waitFor({ state: 'detached', timeout: 60000 });
+  await admin.waitForTimeout(1500);
+  check(
+    'a card ticked while an archive is on its way stays ticked',
+    (await ticked.isChecked()) && (await admin.getByText('1 selected').isVisible()),
+  );
 
   // Deleted together, by the server, which names who did it.
-  await admin.getByRole('checkbox', { name: 'Select Bulk three' }).click();
   await admin.getByRole('checkbox', { name: 'Select Bulk four' }).click({ modifiers: ['Shift'] });
   await admin.getByRole('button', { name: 'Delete selected cards' }).click();
   await admin.getByRole('button', { name: 'Delete 2', exact: true }).click();

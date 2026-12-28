@@ -56,9 +56,13 @@ export function useSelection(allCards: readonly Card[]) {
     [anchor, toggle],
   );
 
-  /** Unselect these cards, if selected: a lane folding away hides them (#115). */
+  /**
+   * Unselect these cards, if selected: a lane folding away hides them (#115),
+   * or a bulk action on them has landed. Any other card stays selected.
+   */
   const deselect = useCallback((cardIds: readonly string[]) => {
     if (cardIds.length === 0) return;
+    setAnchor((prev) => (prev !== null && cardIds.includes(prev) ? null : prev));
     setIds((prev) => {
       if (!cardIds.some((id) => prev.has(id))) return prev;
       const next = new Set(prev);
@@ -81,9 +85,13 @@ export function useSelection(allCards: readonly Card[]) {
   );
 
   return {
-    /** True once anything is selected — the phone uses this as "selection mode". */
-    active: ids.size > 0,
-    count: ids.size,
+    /**
+     * True once anything is selected — the phone uses this as "selection mode".
+     * Counted from the cards still here: one just archived has left the board
+     * before the server has answered, and is not something the bar can act on.
+     */
+    active: selected.length > 0,
+    count: selected.length,
     ids,
     selected,
     isSelected: useCallback((cardId: string) => ids.has(cardId), [ids]),
