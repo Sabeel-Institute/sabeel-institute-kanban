@@ -391,6 +391,24 @@ try {
       'and it is not left holding a quote',
       !(await page.getByText(/"quote/).isVisible().catch(() => false)),
     );
+    // The history says the whole name, and a name has no spaces to wrap at: it
+    // ran out of the panel and off the page (issue #232).
+    const entry = page.getByText(/attached x{50}/).first();
+    await entry.waitFor({ timeout: 20000 });
+    for (const width of [320, 1100]) {
+      await page.setViewportSize({ width, height: 900 });
+      await page.waitForTimeout(400);
+      await entry.scrollIntoViewIfNeeded();
+      // The text's own extent, which a clipped or overflowing box does not show.
+      const { right, lines } = await entry.evaluate((el) => {
+        const range = document.createRange();
+        range.selectNodeContents(el);
+        const rects = [...range.getClientRects()];
+        return { right: Math.max(...rects.map((r) => r.right)), lines: new Set(rects.map((r) => Math.round(r.top))).size };
+      });
+      check(`a long file name wraps inside the history at ${width}px`, right <= width && lines > 1, `ends at ${Math.round(right)}, ${lines} lines`);
+      await page.screenshot({ path: join(SHOTS, `attach-long-name-history-${width}.png`) });
+    }
   }
 
   // ---- The BOARD badges the card ------------------------------------------
