@@ -458,6 +458,15 @@ the team.
 
 ## Deploy log
 
+### 2026-12-29 — Links open in the app, Share a board — v0.33.0
+
+- **Links to a card or a board open in the app** on Android and iPhone, wherever they are tapped: WhatsApp, an email, a note, a board's details. On a computer they open in the browser, as before.
+- **Share a board.** The Share icon at the top of a board gives out its link, as a card's does. It gives nobody access.
+- **Copy all details.** One tap on a board's Details copies the board's name and every detail that is filled in; on a phone it opens the share menu.
+- **The Agent actions bar in Stats no longer disappears** on Android after Agent reads or Agent writes.
+
+Deploy the web first and read both `/.well-known/` files back from production, then the phone apps: a phone reads them when the app is installed or updated. No functions, rules, indexes or secrets change. The version floor stays at 0.32.0: an older app opens these links in the browser, as it always has.
+
 ### 2026-12-28 — Files on comments, agents in Stats, a weekly email — v0.32.0
 
 - **Files on comments.** The paperclip under the comment box adds files to a comment, with or without words. They are in the card's Attachments too, and deleting the comment deletes them. An AI assistant can add and read them.
