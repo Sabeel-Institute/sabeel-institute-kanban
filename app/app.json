@@ -2,7 +2,7 @@
   "expo": {
     "name": "Sabeel Kanban",
     "slug": "sabeel-institute-kanban",
-    "version": "0.33.0",
+    "version": "0.33.1",
     "orientation": "portrait",
     "scheme": "sabeelkanban",
     "userInterfaceStyle": "light",
@@ -15,7 +15,7 @@
     ],
     "ios": {
       "bundleIdentifier": "com.sabeelinstitute.kanban",
-      "buildNumber": "33000",
+      "buildNumber": "33001",
       "supportsTablet": false,
       "associatedDomains": [
         "applinks:sabeel-institute-kanban.web.app"
