@@ -58,10 +58,7 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now**, for 0.33.0, at the ship: **the web before the phone apps**. A
-phone reads the site's two `/.well-known/` files when the app is installed or
-updated, so read both back from production before Play and TestFlight get the
-build. The floor stays at 0.32.0.
+**Owed now**: nothing.
 
 Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not
