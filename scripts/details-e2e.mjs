@@ -530,6 +530,8 @@ try {
     await page.getByText('Loading card…').waitFor({ timeout: 2000 }).then(() => true, () => false),
   );
   check('which has Back on it', await page.getByRole('button', { name: 'Back', exact: true }).first().isVisible());
+  // The request leaves a moment after the screen is drawn, so wait for it.
+  for (let i = 0; i < 100 && held.length === 0; i += 1) await page.waitForTimeout(50);
   check('the answer was held', held.length > 0, `${held.length}`);
   holding = false;
   held.forEach((go) => go());
