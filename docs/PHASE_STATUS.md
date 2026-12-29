@@ -455,6 +455,13 @@ the team.
 
 ## Deploy log
 
+### 2026-12-29 — A card's link opens at once — v0.33.1
+
+- **A card's link opens at once.** On a slow connection, tapping one seemed to do nothing, and after several taps Back seemed stuck on the card.
+- **What you are typing stays** when a card is moved to another board while you have it open.
+
+No functions, rules, indexes or secrets change. The version floor stays at 0.33.0.
+
 ### 2026-12-29 — Links open in the app, Share a board — v0.33.0
 
 - **Links to a card or a board open in the app** on Android and iPhone, wherever they are tapped: WhatsApp, an email, a note, a board's details. On a computer they open in the browser, as before.
