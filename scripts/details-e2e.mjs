@@ -5,9 +5,10 @@
  *
  * A focused suite: fields of every type added on the Details page, values set,
  * refused and cleared, fields renamed, reordered and removed with their
- * values, the board's history naming each change, the limit of twenty, and a
- * member who reads every value and is offered no editor. What the stored
- * document holds is read back with the Admin SDK, not assumed from the screen.
+ * values, the board's history naming each change, the limit of twenty, a
+ * member who reads every value and is offered no editor, every
+ * value copied at once, and the board's own link, shared and followed. What the stored document holds is read back with
+ * the Admin SDK, not assumed from the screen.
  */
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -397,7 +398,6 @@ try {
     ],
     details: { fld_t: 'Sara and Omar', fld_s: '2027-06-21' },
   });
-  await ctx.close();
 
   // ---- A member reads them --------------------------------------------------------
   const mctx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
@@ -432,12 +432,68 @@ try {
       (await mpage.getByRole('button', { name: 'Details', exact: true }).getAttribute('aria-current')) === 'page',
   );
   check(
+    'and can copy them all',
+    await mpage.getByRole('button', { name: 'Copy all details' }).isVisible(),
+  );
+  check(
     'and is offered no editor at all',
     (await mpage.getByRole('button', { name: 'Edit fields' }).count()) === 0 &&
       (await mpage.getByRole('button', { name: /^Edit / }).count()) === 0 &&
       (await mpage.getByLabel('Start date', { exact: true }).count()) === 0,
   );
   await mctx.close();
+
+  // ---- Copy all: every value, for an owner and a member alike ---------------
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copyAll = page.getByRole('button', { name: 'Copy all details' });
+  const done = page.getByRole('button', { name: 'Done', exact: true });
+  if (await done.isVisible()) await done.click();
+  await copyAll.waitFor({ timeout: 20000 });
+  await copyAll.click();
+  check(
+    'Copy all says it copied',
+    await page.getByText('Details copied').waitFor({ timeout: 5000 }).then(() => true, () => false),
+  );
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  check(
+    'and copies the board and each filled value, dates with their year',
+    text === `${BOARD}\nTeachers: Sara and Omar\nStart date: 21 Jun 2027`,
+    JSON.stringify(text),
+  );
+  await page.getByRole('button', { name: 'Edit fields' }).click();
+  await done.waitFor({ timeout: 10000 });
+  check('it is not offered while the fields are edited', (await copyAll.count()) === 0);
+  await done.click();
+  await copyAll.waitFor({ timeout: 10000 });
+
+  // ---- A board's link: shared from its header, opened from a detail ---------
+  const boardUrl = new URL(`/b/${boardId}`, BASE).href;
+  await db.doc(`boards/${boardId}`).update({
+    fields: [{ id: 'fld_board', name: 'Course board', type: 'link' }],
+    details: { fld_board: boardUrl },
+  });
+  const boardLink = page.getByRole('link', { name: `Course board: ${boardUrl}` });
+  await page.goto(boardUrl);
+  const share = page.getByRole('button', { name: 'Share board' });
+  await share.waitFor({ timeout: 30000 });
+  await share.click();
+  check(
+    'Share board copies the board’s link, and says so',
+    await page.getByText('Link copied').waitFor({ timeout: 5000 }).then(() => true, () => false),
+  );
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  check('the link copied is the board’s', copied === boardUrl, copied);
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await boardLink.waitFor({ timeout: 20000 });
+  const tabs = ctx.pages().length;
+  await boardLink.click();
+  check(
+    'a board’s link in a detail opens the board in this app',
+    await share.waitFor({ timeout: 15000 }).then(() => true, () => false),
+  );
+  check('and not in another tab', ctx.pages().length === tabs);
+  await ctx.close();
 } catch (e) {
   await captureFailure(e);
   throw e;

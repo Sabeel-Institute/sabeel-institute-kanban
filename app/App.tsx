@@ -17,6 +17,7 @@ import { sessionCan, useSession, type SessionUser } from './src/session';
 import { initErrorReporting, setErrorUser } from './src/sentry';
 import { useNav, useHardwareBack, type Route } from './src/nav';
 import { useDeepLinks } from './src/useDeepLinks';
+import { takeLaunchLink } from './src/pendingLink';
 import { usePushOpens } from './src/usePushOpens';
 import { useLayout } from './src/theme/layout';
 import { AppNav, isTabRoot } from './src/components/AppNav';
@@ -270,6 +271,7 @@ export default function App() {
   // it. No-ops without a DSN.
   useEffect(() => {
     initErrorReporting();
+    void takeLaunchLink();
   }, []);
 
   return (

@@ -856,6 +856,11 @@ field has an empty Details page and nothing else changes.
   board"). **The board's owners and admins change them**: each value with its
   own pencil and editor, a date from a picker, and the fields behind "Edit
   fields". Removing a field removes its value in the same write.
+- **Copy all** (2026-12-28) hands over every filled value as plain text, one
+  line each under the board's name (`detailsText`): copied on a computer, the
+  share sheet on a phone. For everyone who reads the page; not shown while the
+  fields are edited. The text does not follow later changes, so on a card a
+  link to the board is the better choice.
 - **A link opens only when it is http or https** (`safeLink`), checked when
   saved and again when tapped, since another client could have stored
   anything.
@@ -917,8 +922,11 @@ of width at all times. Anything with a person or a date stays a card.
   not in Search, no files (Faisal: attachments move to Cloudflare first; a
   card linked from the notes holds a file meanwhile). **A clone** copies the
   text, not the history, its first version naming the board it came from.
-- **Links**: a card's or board's link in any rich text (notes, descriptions,
-  comments) opens it in the app (`openRichHref`), not in a browser.
+- **Links**: a card's or board's link opens it in the app wherever it is
+  tapped (Faisal, 2026-12-28): inside the app, in rich text, a detail or the
+  overview (`openRichHref`), and on a phone from any other app or web page
+  (`docs/DEVELOPING.md`, "Links that open the app"). On a computer it opens the
+  web app. Every board has a Share button beside Back, as a card has.
 
 ## Overview (2026-11-15)
 

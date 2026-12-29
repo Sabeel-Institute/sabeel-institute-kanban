@@ -1,0 +1,17 @@
+[
+  {
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "com.sabeelinstitute.kanban",
+      "sha256_cert_fingerprints": [
+        "B1:B6:20:37:C7:DC:AF:83:46:D8:F0:C0:20:11:FF:77:23:31:8F:F2:CC:11:29:1A:FC:BE:54:A4:5D:60:CC:F7",
+        "AB:F1:19:6A:99:D7:36:72:36:23:15:98:57:35:2C:8E:5D:6F:01:F2:4E:5A:A1:8E:E3:4B:D7:EF:9A:E5:03:EE",
+        "39:AA:DF:C6:8F:A4:6F:86:DC:9C:22:50:85:D4:94:27:68:3C:4D:5B:A5:FC:68:BA:52:D8:6E:BE:C3:EF:B8:8C",
+        "AD:F4:52:55:DB:59:BD:CE:BF:34:1A:D3:38:4D:A8:BB:F7:7F:A4:C7:08:9E:D7:52:5B:04:21:DA:D6:07:F8:C8"
+      ]
+    }
+  }
+]

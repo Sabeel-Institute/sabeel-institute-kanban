@@ -626,6 +626,11 @@ What is Kanban's here:
   id>` (`app/src/links.ts`), through `iphone-linux open <url> --ready Overview`:
   a link sent while the JavaScript loads is dropped. An unknown card shows
   "Card unavailable".
+- **The https links on Android's debug build**: its package is not in
+  `assetlinks.json`, so Android never verifies it. Say yes by hand, then open
+  one: `adb shell pm set-app-links --package com.sabeelinstitute.kanban.debug 1
+  sabeel-institute-kanban.web.app`, `adb shell am start -a
+  android.intent.action.VIEW -d https://sabeel-institute-kanban.web.app/c/<card id>`.
 - **A push banner**: `x86sim --phone sabeel push com.sabeelinstitute.kanban payload.json`
   with the shape `functions/src/apns.ts` sends, `{"aps":{"alert":{"title":
   "...","body":"..."},"sound":"default"},"body":{"type":"mention","boardId":

@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { openRichHref } from '../../openLink';
 import {
   BOARD_FIELD_NAME_MAX,
   DETAIL_LINK_MAX,
@@ -7,7 +8,9 @@ import {
   FIELD_TYPE_LABELS,
   addField,
   addableFieldTypes,
+  detailsText,
   fieldAddBlocked,
+  filledFields,
   isDateType,
   isRealDate,
   isNamedType,
@@ -25,6 +28,7 @@ import {
   type BoardListItem,
 } from '../../boards';
 import { confirmAction } from '../../confirm';
+import { GIVE, giveText } from '../../share';
 import { space, type, useTheme } from '../../theme';
 import { type Run, useAction } from '../../useAction';
 import { FieldNameEditor } from '../ColumnNameEditor';
@@ -32,6 +36,7 @@ import { DateField } from '../DateField';
 import { ReorderList } from '../ReorderList';
 import { Select } from '../Select';
 import { Body, Button, Card, Hint, IconAction, Row, TextField } from '../ui';
+import { useBriefNote } from '../useBriefNote';
 
 /**
  * Board settings → Details: facts about what the board is for, such as a start
@@ -47,7 +52,14 @@ export function DetailsPage({ board, canEdit }: { board: BoardListItem; canEdit:
   // Which half of the page is showing: the values, or the fields' editor.
   // Local, not view state: leaving the page should close the editor.
   const [editingFields, setEditingFields] = useState(false);
+  const [note, say] = useBriefNote();
   const fields = board.fields;
+
+  const giveAll = async () => {
+    const result = await giveText(detailsText(board));
+    if (result === 'copied') say('Details copied');
+    else if (result === 'unavailable') say('Copying is not allowed here. Select a value instead.');
+  };
 
   return (
     <>
@@ -88,7 +100,12 @@ export function DetailsPage({ board, canEdit }: { board: BoardListItem; canEdit:
                   ? 'Everyone on the board reads these. Tap a pencil to change a value.'
                   : 'The board’s owners fill these in.'}
               </Hint>
+              {note ? <Hint>{note}</Hint> : null}
             </View>
+            {/* For everyone who reads them, and only once there is a value. */}
+            {filledFields(fields, board.details) > 0 ? (
+              <IconAction icon={GIVE.icon} label={`${GIVE.verb} all details`} onPress={() => void giveAll()} />
+            ) : null}
             {canEdit ? (
               <IconAction icon="edit" label="Edit fields" onPress={() => setEditingFields(true)} />
             ) : null}
@@ -206,7 +223,7 @@ function DetailValue({
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`${field.name}: ${link}`}
-            onPress={() => void Linking.openURL(link).catch(() => undefined)}
+            onPress={() => openRichHref(link)}
           >
             {/* Selectable, as a text value is: a meeting link is copied into
                 a message as often as it is opened. */}

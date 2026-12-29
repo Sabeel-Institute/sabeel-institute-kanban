@@ -105,6 +105,38 @@ approach with a reasonable compromise exists, **propose it and ask** (Faisal,
 - Versions to match: Expo ~57, RN 0.86, React 19.2, firebase ^13,
   firebase-functions ^7, TypeScript ~6.0, Vitest ^4, ESLint ^9 flat config, Node 22.
 
+## Links that open the app
+
+`https://sabeel-institute-kanban.web.app/c/<card>` and `/b/<board>` open the
+installed app on a phone, from any app or web page. Everything else on the site
+stays in the browser, on purpose: it also serves the AI assistants' sign-in
+(`/oauth/`), which the app cannot show.
+
+A phone does this only when the site and the app both say so:
+
+| | The site says | The app says |
+|---|---|---|
+| Android | which app: `assetlinks.json`, by signing certificate | the host and the paths: the verified filter in `AndroidManifest.xml` |
+| iPhone | which app **and which paths**: `apple-app-site-association` | the host: `ios.associatedDomains` in `app/app.json` |
+
+- Both files are in `app/public/app-links/`, served at `/.well-known/` by
+  rewrites in `firebase.json`. `appAssociation` is `NONE` there because the
+  iPhone file Firebase makes by itself claims the whole site.
+  `app/src/appLinks.test.ts` holds all of it to `cardPath` and `boardPath`.
+- **The site ships first.** A phone reads its file when the app is installed or
+  updated, and Apple reads it through a cache of its own, so an app that
+  arrives before the site's file does goes on opening the browser for a while.
+- **A new signing certificate** needs its SHA-256 added to `assetlinks.json`,
+  or Android stops verifying the links of the app it signs. The file lists the
+  ones Firebase had for this app, Play's among them (`ci-tools.json`,
+  `release.appSigningCertificate`).
+- A link can arrive while nobody is signed in: `app/src/pendingLink.ts` keeps
+  it and opens it after sign-in.
+- **The phone has the last word.** An address typed into a browser stays there,
+  and so does a link tapped on a page of this same site. An app that opens
+  links in a browser of its own may keep it, and an iPhone remembers a person
+  choosing the browser. Neither is a bug here.
+
 ## Dev & test loops
 
 `docs/DEV-TOOLING.md` is the full guide, including how to install the toolchain on

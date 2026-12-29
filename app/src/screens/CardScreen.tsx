@@ -32,7 +32,7 @@ import { useBoard } from '../boards';
 import { createLabel, useLabels } from '../labels';
 import type { SessionUser } from '../session';
 import { useNav } from '../nav';
-import { shareLink, WEB_ORIGIN } from '../share';
+import { ShareAction } from '../components/ShareAction';
 import { cardPath } from '../links';
 import { Attachments } from '../components/Attachments';
 import { Comments } from '../components/Comments';
@@ -219,18 +219,6 @@ export function CardScreen({
     ? (boardCards.data ?? NO_CARDS).find((x) => x.id === c.parentId)
     : undefined;
 
-  // Share an https link to this card. The receiver opens it — desktop lands in
-  // the web app, a phone opens the browser (or, once App Links ship, the app) —
-  // and the link resolves the card's board live, so it survives a cross-board
-  // move. The link is built from the card id, never from the address bar.
-  const onShare = async () => {
-    const result = await shareLink(`${WEB_ORIGIN}${cardPath(cardId)}`, c.title);
-    if (result === 'copied') {
-      setNote('Link copied');
-      setTimeout(() => setNote(null), 2200);
-    }
-  };
-
   return (
     <Screen width="read">
       <Row style={styles.between}>
@@ -273,7 +261,7 @@ export function CardScreen({
               onPress={() => run(() => subscribeToCard(cardId, user, !subscribed))}
             />
           ) : null}
-          <IconAction icon="share" label="Share card" onPress={onShare} />
+          <ShareAction label="Share card" path={cardPath(cardId)} title={c.title} />
           <IconAction icon="arrow-back" label="Back" onPress={nav.pop} />
         </View>
       </Row>

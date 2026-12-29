@@ -741,7 +741,12 @@ function Chart({
                   {p.value === 0 ? '' : p.value}
                 </Text>
               ) : null}
+              {/* A view that clips must never lose a border: Android then stops
+                  drawing what is inside it, and the bar vanishes (#247). So a
+                  stack is a view of its own, not a plain bar's reused, and its
+                  selected outline is a layer over it. */}
               <View
+                key={stacked ? 'stack' : 'plain'}
                 testID="stats-bar"
                 style={[
                   styles.bar,
@@ -749,7 +754,7 @@ function Chart({
                   stacked
                     ? // The parts carry the colour, so selecting outlines them
                       // rather than painting over what the bar is there to show.
-                      { overflow: 'hidden', ...(isSel ? { borderWidth: 2, borderColor: t.accent.base } : {}) }
+                      { overflow: 'hidden', padding: isSel ? SELECTED_W : 0 }
                     : inProgress
                       ? { backgroundColor: t.bg.surface, borderWidth: 2, borderColor: barColor }
                       : { backgroundColor: isSel ? t.accent.base : barColor },
@@ -774,6 +779,17 @@ function Chart({
                         />
                       ))
                   : null}
+                {stacked && isSel ? (
+                  <View
+                    testID="stats-selected"
+                    pointerEvents="none"
+                    style={[
+                      StyleSheet.absoluteFill,
+                      styles.bar,
+                      { borderWidth: SELECTED_W, borderColor: t.accent.base },
+                    ]}
+                  />
+                ) : null}
               </View>
             </View>
             {/* A tick, because a label floating under a row of bars belongs to
@@ -1473,6 +1489,8 @@ function StatsDetail({
 
 /** Between the parts of a stacked bar, so they read as two without the colour. */
 const PART_GAP = 2;
+/** The outline of a selected stack. */
+const SELECTED_W = 2;
 
 const styles = StyleSheet.create({
   detailRow: {

@@ -590,18 +590,24 @@ A subtask is a real card, not a checklist item: it moves through columns, gets
 assigned, and can be discussed like anything else. A card can be a subtask of only
 one other card, and both must be on the same board.
 
-### Sharing a card
+### Sharing a card or a board
 
 The top of every card shows **which board it's on** — tap it to jump straight to
 that board. Beside the back arrow is a **Share** button. It hands the card's link
 to your phone's share sheet — WhatsApp, Google Chat, a text, whatever you use — or,
 on a computer, copies the link to paste anywhere.
 
-Whoever opens the link lands directly on that card, as long as they're signed in
-and a member of its board. If they aren't a member, or the card has been deleted,
-the link says so instead of opening a blank screen. Pasted into a description, a
-comment or a board's notes, a card's link opens the card right here in the app
-when tapped.
+A board has the same **Share** button, beside its back arrow. Renaming a board
+doesn't break links to it.
+
+Whoever opens the link lands directly on that card or board, as long as they're
+signed in and a member of the board. If they aren't a member, or the card has been
+deleted, the link says so instead of opening a blank screen.
+
+**On a phone with the app installed, a card's or a board's link opens in the
+app**, wherever you tap it: in a card, in a board's notes or details, or outside
+Kanban in a text, an email or WhatsApp. Without the app, and on a computer, it
+opens in the browser.
 
 ### Moving cards
 
@@ -1032,6 +1038,12 @@ The pages:
   its value with it. **Add a field** asks for its type (Text, Number, Date or
   Link) and a name. A field's type is chosen once: to change it, remove the
   field and add another. A board can have up to twenty.
+
+  To use the details somewhere else, tap **Copy all details** at the top (on a
+  phone, **Share all details**, which offers Copy, WhatsApp and the rest). You
+  get every value that is filled in, as text. The text won't change when the
+  details do, so on a card, a link to the board is usually better: tap
+  **Share** on the board to get it.
 
   **Start date** and **End date** are dates with fixed names, one of each at
   most, and the only details other screens read, so no other field can be

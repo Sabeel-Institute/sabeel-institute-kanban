@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import {
   AGENT_FILMS,
@@ -9,9 +9,10 @@ import {
   type AgentFilm,
 } from '@sabeel/shared';
 import { useNav } from '../nav';
-import { ADDRESS_ACTION, giveAddress } from '../share';
+import { GIVE, giveText } from '../share';
 import { space, type, useTheme } from '../theme';
 import { HelpFilm } from '../components/HelpFilm';
+import { useBriefNote } from '../components/useBriefNote';
 import { Body, Card, Heading, Hint, IconAction, Row, Screen, Title } from '../components/ui';
 
 function agentFilm(id: string): AgentFilm {
@@ -82,16 +83,11 @@ function AgentRecording({ film }: { film: AgentFilm }) {
 export function HelpAgentScreen() {
   const nav = useNav();
   const t = useTheme();
-  const [note, setNote] = useState<string | null>(null);
-  useEffect(() => {
-    if (!note) return;
-    const timer = setTimeout(() => setNote(null), 2200);
-    return () => clearTimeout(timer);
-  }, [note]);
+  const [note, say] = useBriefNote();
   const give = async () => {
-    const result = await giveAddress(MCP_URL);
-    if (result === 'copied') setNote('Address copied');
-    else if (result === 'unavailable') setNote('Copying is not allowed here. Select the address instead.');
+    const result = await giveText(MCP_URL);
+    if (result === 'copied') say('Address copied');
+    else if (result === 'unavailable') say('Copying is not allowed here. Select the address instead.');
   };
   return (
     <Screen width="read">
@@ -106,7 +102,7 @@ export function HelpAgentScreen() {
       </Body>
       <Hint>{MCP_ACCESS_MESSAGE}</Hint>
 
-      <Heading action={<IconAction icon={ADDRESS_ACTION.icon} label={ADDRESS_ACTION.label} onPress={give} />}>
+      <Heading action={<IconAction icon={GIVE.icon} label={`${GIVE.verb} the address`} onPress={give} />}>
         The address
       </Heading>
       <Card>

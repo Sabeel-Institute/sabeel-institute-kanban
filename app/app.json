@@ -17,6 +17,7 @@
       "bundleIdentifier": "com.sabeelinstitute.kanban",
       "buildNumber": "32000",
       "supportsTablet": false,
+      "associatedDomains": ["applinks:sabeel-institute-kanban.web.app"],
       "googleServicesFile": "./GoogleService-Info.plist",
       "infoPlist": {
         "CFBundleName": "Sabeel Kanban"

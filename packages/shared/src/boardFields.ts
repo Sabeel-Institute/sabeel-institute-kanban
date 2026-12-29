@@ -1,3 +1,4 @@
+import { fullDay } from './due';
 import { localId } from './boards';
 import type { BoardField, BoardFieldType } from './types';
 
@@ -192,6 +193,24 @@ export function filledFields(
   details: Readonly<Record<string, string>> | undefined,
 ): number {
   return fields.filter((f) => (details?.[f.id] ?? '') !== '').length;
+}
+
+/**
+ * A board's details as plain text to paste anywhere: its name, then a line for
+ * each field that has a value, in the page's order. Dates carry their year,
+ * since pasted text is read long after it was copied.
+ */
+export function detailsText(board: {
+  name: string;
+  fields: readonly BoardField[];
+  details: Readonly<Record<string, string>>;
+}): string {
+  const lines = board.fields.flatMap((f) => {
+    const value = board.details[f.id];
+    if (!value) return [];
+    return [`${f.name}: ${isDateType(f.type) && isRealDate(value) ? fullDay(value) : value}`];
+  });
+  return [board.name, ...lines].join('\n');
 }
 
 /**

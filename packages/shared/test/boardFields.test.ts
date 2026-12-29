@@ -4,6 +4,7 @@ import {
   orphanDetailIds,
   addField,
   addableFieldTypes,
+  detailsText,
   filledFields,
   namedFieldValue,
   renameField,
@@ -182,5 +183,30 @@ describe('orphanDetailIds', () => {
   it('names the values whose field is gone', () => {
     expect(orphanDetailIds({ a: '1', b: '2', c: '3' }, [{ id: 'a' }, { id: 'c' }])).toEqual(['b']);
     expect(orphanDetailIds(undefined, [{ id: 'a' }])).toEqual([]);
+  });
+});
+
+describe('details as text', () => {
+  const link: BoardField = { id: 'f3', name: 'Zoom link', type: 'link' };
+
+  it('is the board and each value in order, a date with its year', () => {
+    const board = {
+      name: 'Winter Camp',
+      fields: [...fields, link],
+      details: { f3: 'https://meet.example.org/a', f2: '2027-01-03', f1: 'Sara and Omar' },
+    };
+    expect(detailsText(board)).toBe(
+      'Winter Camp\nTeachers: Sara and Omar\nStart date: 3 Jan 2027\nZoom link: https://meet.example.org/a',
+    );
+  });
+
+  it('leaves out a field with no value', () => {
+    expect(detailsText({ name: 'Camp', fields: [...fields, link], details: { f1: 'Sara', f3: '' } })).toBe(
+      'Camp\nTeachers: Sara',
+    );
+  });
+
+  it('shows a date in a shape the app never writes as written', () => {
+    expect(detailsText({ name: 'Camp', fields, details: { f2: 'soon' } })).toBe('Camp\nStart date: soon');
   });
 });

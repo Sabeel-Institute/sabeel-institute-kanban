@@ -27,6 +27,7 @@
   },
   "hosting": {
     "public": "app/dist-web",
+    "appAssociation": "NONE",
     "ignore": [
       "firebase.json",
       "**/.*",
@@ -44,6 +45,14 @@
       {
         "source": "/support",
         "destination": "/support.html"
+      },
+      {
+        "source": "/.well-known/apple-app-site-association",
+        "destination": "/app-links/apple-app-site-association.json"
+      },
+      {
+        "source": "/.well-known/assetlinks.json",
+        "destination": "/app-links/assetlinks.json"
       },
       {
         "source": "/mcp",

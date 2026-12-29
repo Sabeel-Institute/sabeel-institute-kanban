@@ -1038,6 +1038,37 @@ try {
       await page.screenshot({ path: join(SHOTS, `stats-changes-${width}.png`), fullPage: true });
     }
 
+    // Android stops drawing a clipping view that loses its border (#247), which
+    // a browser does not, so what is held here is that no stack can lose one.
+    const stackBorders = () =>
+      page.evaluate(() =>
+        [...document.querySelectorAll('[data-testid="stats-bar"]')]
+          .filter((b) => getComputedStyle(b).overflow === 'hidden')
+          .map((b) => getComputedStyle(b).borderTopWidth),
+      );
+    await pick('Agent reads');
+    await page.evaluate(() => {
+      for (const b of document.querySelectorAll('[data-testid="stats-bar"]')) b.dataset.plain = 'yes';
+    });
+    const marked = await page.locator('[data-plain="yes"]').count();
+    await pick('Agent actions');
+    check(
+      'a stack is a new view, never a plain bar’s with its border taken off',
+      marked > 0 && (await page.locator('[data-testid="stats-bar"]').count()) > 0 && (await page.locator('[data-plain="yes"]').count()) === 0,
+      `${marked} plain bars before`,
+    );
+    const stackBar = page.getByLabel(/^20 agent actions /).last();
+    // Selected whichever way the walk above left it.
+    if ((await page.locator('[data-testid="stats-selected"]').count()) === 0) await stackBar.click();
+    await page.locator('[data-testid="stats-selected"]').waitFor({ timeout: 5000 });
+    const borders = await stackBorders();
+    check(
+      'a selected stack is outlined by a layer over it, and has no border of its own',
+      borders.length > 0 && borders.every((w) => w === '0px'),
+      borders.join(' '),
+    );
+    await pick('Changes');
+
     check('changes say when counting began', await page.getByText(SINCE).isVisible());
     const drawn = await page.locator('[data-testid="stats-bar"]').count();
     check('days before it are left out, not drawn as zero', drawn === 21, `${drawn} bars`);
