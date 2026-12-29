@@ -16,7 +16,7 @@ const load = async (launch: string | null = null) => {
   vi.resetModules();
   initial = launch;
   const m = await import('./pendingLink');
-  await Promise.resolve();
+  await m.takeLaunchLink();
   return m;
 };
 
@@ -29,6 +29,15 @@ describe('links from outside the app', () => {
     onLink(open)();
     onLink(open);
     expect(open.mock.calls).toEqual([[card('one')]]);
+  });
+
+  it('opens the link a second window came with, the app still running', async () => {
+    const { onLink, takeLaunchLink } = await load('https://x.test/c/one');
+    onLink(open)();
+    initial = 'https://x.test/c/five';
+    await takeLaunchLink();
+    onLink(open);
+    expect(open.mock.calls).toEqual([[card('one')], [card('five')]]);
   });
 
   it('keeps a link tapped before anyone is signed in', async () => {

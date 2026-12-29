@@ -24,11 +24,18 @@ subscribeLinks((url) => {
   if (target) deliver(target);
 });
 
-void getInitialLink().then((url) => {
+/**
+ * Take the link the app's window was opened with. Called once per window, from
+ * the root component: on Android, leaving with Back closes the window and not
+ * the app, so the next link tapped comes with a new window into code that has
+ * long since started, and no `url` event says so.
+ */
+export async function takeLaunchLink(): Promise<void> {
+  const url = await getInitialLink();
   const target = url ? parseLinkTarget(url) : null;
   // A link tapped since the launch is the newer wish.
   if (target && !waiting) deliver(target);
-});
+}
 
 /** Open links from now on, the one waiting first. Returns how to stop. */
 export function onLink(next: Handler): () => void {
