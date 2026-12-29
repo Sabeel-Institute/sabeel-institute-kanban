@@ -1545,6 +1545,20 @@ stay.
 The changes you would notice, newest release first. Fixes for things that
 looked or behaved wrong are listed too, so you know a problem you met is gone.
 
+## 0.33.0 — December 2026
+
+- **Links to a card or a board open in the app** on an Android phone or an
+  iPhone, wherever you tap them: WhatsApp, an email, a note, another card. On a
+  computer they open in the browser, as before.
+- **Share a board.** The Share icon at the top of a board gives out its link, as
+  a card's does. It gives nobody access: only people who can already see the
+  board can open it.
+- **Copy all details.** One tap on a board's Details copies the board's name and
+  every detail that is filled in, ready to paste into a message or an AI
+  assistant. On a phone it opens the share menu.
+- **The Agent actions bar in Stats no longer disappears** on Android after you
+  look at Agent reads or Agent writes.
+
 ## 0.32.0 — December 2026
 
 - **Files on comments.** The paperclip under the comment box adds files to a
