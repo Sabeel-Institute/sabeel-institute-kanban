@@ -162,6 +162,7 @@ export function useBoard(boardId: string) {
     [boardId],
     'board',
     (d) => (d ? toBoard(d.id, d.data) : null),
+    { confirmMissing: true },
   );
 }
 

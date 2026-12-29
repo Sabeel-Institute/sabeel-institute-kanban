@@ -295,6 +295,12 @@ export function useLiveDoc<T>(
   deps: readonly unknown[],
   label: string,
   map: (doc: LiveDoc | null) => T,
+  /**
+   * Say "missing" only once the server has: for a document a screen calls gone
+   * when it is absent. With no connection Firestore reports one it has never
+   * seen as missing, which is "could not find out", so it stays loading.
+   */
+  { confirmMissing = false }: { confirmMissing?: boolean } = {},
 ): LiveState<T> {
   const key = cacheKey(label, deps);
   const [state, setState] = useState<LiveState<T>>(() => cachedState<T>(key));
@@ -332,11 +338,9 @@ export function useLiveDoc<T>(
     const unsub = onSnapshot(
       ref,
       (snap) => {
-        // With no connection, Firestore reports a document it has never seen as
-        // missing. That is "could not find out", so it stays loading until the
-        // server says so itself; only metadata changes then, hence a listener
-        // of its own.
-        if (!answered && !snap.exists() && snap.metadata.fromCache) {
+        // Only the metadata changes when the server confirms a missing document,
+        // hence a listener of its own.
+        if (confirmMissing && !answered && !snap.exists() && snap.metadata.fromCache) {
           unconfirm ??= onSnapshot(
             ref,
             { includeMetadataChanges: true },

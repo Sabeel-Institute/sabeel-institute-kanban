@@ -548,6 +548,20 @@ try {
     'a link to a card that is gone says so',
     await page.getByText(/may have been deleted, or you.re not a member/).waitFor({ timeout: 15000 }).then(() => true, () => false),
   );
+  // A card that has moved since: the screen follows it to its board.
+  await page.goto(cardUrl);
+  const home = page.getByRole('link', { name: 'Open board Another board' });
+  await home.waitFor({ timeout: 30000 });
+  const draft = page.locator('[contenteditable="true"]').last();
+  await draft.click();
+  await page.keyboard.type('Half a thought');
+  await faraway.update({ boardId, columnId: board.columns[0].id });
+  check(
+    'a card moved to another board while open is shown under that board',
+    await home.waitFor({ state: 'detached', timeout: 15000 }).then(() => true, () => false),
+  );
+  const kept = (await draft.textContent({ timeout: 5000 }).catch(() => null))?.trim();
+  check('and what was being typed on it is still there', kept === 'Half a thought', JSON.stringify(kept));
   await ctx.close();
 } catch (e) {
   await captureFailure(e);

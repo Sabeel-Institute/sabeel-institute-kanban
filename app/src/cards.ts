@@ -154,6 +154,7 @@ export function useCard(cardId: string) {
     [cardId],
     'card',
     (d) => (d ? toCard(d.id, d.data) : null),
+    { confirmMissing: true },
   );
 }
 

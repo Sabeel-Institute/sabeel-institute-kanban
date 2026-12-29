@@ -132,6 +132,19 @@ export function CardScreen({
   const boardCards = useBoardCards(boardId);
   const t = useTheme();
 
+  // A card can move to another board, and the board this screen was opened
+  // with can be an old one (a saved copy, an old notification): follow the card.
+  // Only once that board has loaded: a spinner in between would throw away
+  // whatever is being typed on the card.
+  const movedTo = card.data && card.data.boardId !== boardId ? card.data.boardId : undefined;
+  const newBoard = useBoard(movedTo ?? boardId);
+  // By its id: for one render after the move, the hook still holds the old board.
+  const followTo = newBoard.data?.id === movedTo ? movedTo : undefined;
+  const { replace } = nav;
+  useEffect(() => {
+    if (followTo) replace({ name: 'card', boardId: followTo, cardId });
+  }, [followTo, cardId, replace]);
+
   const [editingDesc, setEditingDesc] = useState(false);
   // Owned here, not in AssigneePicker: the control that opens it lives on the
   // section heading, outside that component.
