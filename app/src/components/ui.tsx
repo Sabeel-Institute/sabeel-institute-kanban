@@ -970,6 +970,18 @@ export function Spinner({ label }: { label?: string }) {
   );
 }
 
+/** A whole screen still loading, with the way back out of it: an iPhone has no Back of its own. */
+export function LoadingScreen({ label, onBack }: { label: string; onBack: () => void }) {
+  return (
+    <Screen width="read">
+      <Row style={styles.loadingBack}>
+        <IconAction icon="arrow-back" label="Back" onPress={onBack} />
+      </Row>
+      <Spinner label={label} />
+    </Screen>
+  );
+}
+
 /**
  * Determinate progress, for work whose length is actually known.
  *
@@ -1053,6 +1065,7 @@ export function LoadError({ what, code }: { what: string; code?: string }) {
 }
 
 const styles = StyleSheet.create({
+  loadingBack: { justifyContent: 'flex-end' },
   disclosure: {
     flexDirection: 'row',
     alignItems: 'center',

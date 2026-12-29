@@ -1545,6 +1545,11 @@ stay.
 The changes you would notice, newest release first. Fixes for things that
 looked or behaved wrong are listed too, so you know a problem you met is gone.
 
+## 0.33.1 — December 2026
+
+- **A card's link opens at once.** On a slow connection, tapping one seemed to
+  do nothing, and after several taps **Back** seemed stuck on the card.
+
 ## 0.33.0 — December 2026
 
 - **Links to a card or a board open in the app** on an Android phone or an

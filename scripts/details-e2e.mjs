@@ -16,7 +16,7 @@ import { resolve } from 'node:path';
 import { initializeApp } from 'firebase-admin/app';
 import { getAuth } from 'firebase-admin/auth';
 import { FieldValue, getFirestore } from 'firebase-admin/firestore';
-import { RULES_VERSION } from '@sabeel/shared';
+import { RULES_VERSION, newCardDoc } from '@sabeel/shared';
 import { PORTS, PROJECT } from './lib/emulators.mjs';
 import { settle, tryAgainTally } from './lib/signin.mjs';
 import { agreeToRules } from './lib/rules.mjs';
@@ -493,6 +493,75 @@ try {
     await share.waitFor({ timeout: 15000 }).then(() => true, () => false),
   );
   check('and not in another tab', ctx.pages().length === tabs);
+
+  // ---- A card's link while the server is slow (#252) ------------------------
+  // The card is on a board this browser has never opened, so nothing is cached.
+  const board = (await db.doc(`boards/${boardId}`).get()).data();
+  const other = await db.collection('boards').add({ ...board, name: 'Another board', fields: [], details: {} });
+  const faraway = await db.collection('cards').add(
+    newCardDoc({
+      boardId: other.id,
+      columnId: board.columns[0].id,
+      title: 'Far away card',
+      uid: board.memberUids[0],
+      lastRank: null,
+      subscribe: false,
+      now: Date.now(),
+    }),
+  );
+  const cardUrl = new URL(`/c/${faraway.id}`, BASE).href;
+  await db.doc(`boards/${boardId}`).update({ details: { fld_board: cardUrl } });
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  const cardLink = page.getByRole('link', { name: `Course board: ${cardUrl}` });
+  await cardLink.waitFor({ timeout: 20000 });
+  const held = [];
+  let holding = true;
+  await page.route(/Firestore\/Listen/, async (r) => {
+    if (holding) await new Promise((go) => held.push(go));
+    await r.continue().catch(() => undefined);
+  });
+  // Three taps before anything can be drawn, as an impatient finger makes.
+  await cardLink.evaluate((el) => {
+    for (let i = 0; i < 3; i += 1) el.click();
+  });
+  check(
+    'a card’s link opens a screen at once, while the server has not answered',
+    await page.getByText('Loading card…').waitFor({ timeout: 2000 }).then(() => true, () => false),
+  );
+  check('which has Back on it', await page.getByRole('button', { name: 'Back', exact: true }).first().isVisible());
+  check('the answer was held', held.length > 0, `${held.length}`);
+  holding = false;
+  held.forEach((go) => go());
+  check(
+    'and becomes the card when the server answers',
+    await page.getByText('Far away card').first().waitFor({ timeout: 20000 }).then(() => true, () => false),
+  );
+  await page.getByRole('button', { name: 'Back', exact: true }).first().click();
+  check(
+    'one Back leaves it, however often the link was tapped',
+    await cardLink.waitFor({ timeout: 5000 }).then(() => true, () => false),
+  );
+  await db.doc(`boards/${boardId}`).update({ details: { fld_board: new URL('/c/nosuchcard', BASE).href } });
+  await page.getByRole('link', { name: /nosuchcard/ }).click();
+  check(
+    'a link to a card that is gone says so',
+    await page.getByText(/may have been deleted, or you.re not a member/).waitFor({ timeout: 15000 }).then(() => true, () => false),
+  );
+  // A card that has moved since: the screen follows it to its board.
+  await page.goto(cardUrl);
+  const home = page.getByRole('link', { name: 'Open board Another board' });
+  await home.waitFor({ timeout: 30000 });
+  const draft = page.locator('[contenteditable="true"]').last();
+  await draft.click();
+  await page.keyboard.type('Half a thought');
+  await faraway.update({ boardId, columnId: board.columns[0].id });
+  check(
+    'a card moved to another board while open is shown under that board',
+    await home.waitFor({ state: 'detached', timeout: 15000 }).then(() => true, () => false),
+  );
+  const kept = (await draft.textContent({ timeout: 5000 }).catch(() => null))?.trim();
+  check('and what was being typed on it is still there', kept === 'Half a thought', JSON.stringify(kept));
   await ctx.close();
 } catch (e) {
   await captureFailure(e);

@@ -22,6 +22,7 @@ import { AppState } from 'react-native';
 import {
   onSnapshot,
   type DocumentReference,
+  type DocumentSnapshot,
   type Query,
   type Unsubscribe,
 } from 'firebase/firestore';
@@ -294,6 +295,12 @@ export function useLiveDoc<T>(
   deps: readonly unknown[],
   label: string,
   map: (doc: LiveDoc | null) => T,
+  /**
+   * Say "missing" only once the server has: for a document a screen calls gone
+   * when it is absent. With no connection Firestore reports one it has never
+   * seen as missing, which is "could not find out", so it stays loading.
+   */
+  { confirmMissing = false }: { confirmMissing?: boolean } = {},
 ): LiveState<T> {
   const key = cacheKey(label, deps);
   const [state, setState] = useState<LiveState<T>>(() => cachedState<T>(key));
@@ -310,21 +317,41 @@ export function useLiveDoc<T>(
     const untime = timeServerAnswer(label, (next, error) =>
       onSnapshot(ref, { includeMetadataChanges: true }, (s) => next(s.metadata.fromCache), error),
     );
+    /** Has this subscription had an answer, or is a missing document still a guess? */
+    let answered = false;
+    let unconfirm: Unsubscribe | null = null;
+    const show = (snap: DocumentSnapshot) => {
+      answered = true;
+      publishSuccess(label);
+      const data = map(
+        snap.exists()
+          ? {
+              id: snap.id,
+              data: snap.data() as Record<string, unknown>,
+              path: snap.ref.path,
+            }
+          : null,
+      );
+      remember(key, data);
+      setState({ status: 'ready', data, error: undefined });
+    };
     const unsub = onSnapshot(
       ref,
       (snap) => {
-        publishSuccess(label);
-        const data = map(
-          snap.exists()
-            ? {
-                id: snap.id,
-                data: snap.data() as Record<string, unknown>,
-                path: snap.ref.path,
-              }
-            : null,
-        );
-        remember(key, data);
-        setState({ status: 'ready', data, error: undefined });
+        // Only the metadata changes when the server confirms a missing document,
+        // hence a listener of its own.
+        if (confirmMissing && !answered && !snap.exists() && snap.metadata.fromCache) {
+          unconfirm ??= onSnapshot(
+            ref,
+            { includeMetadataChanges: true },
+            (s) => {
+              if (!answered && !s.metadata.fromCache) show(s);
+            },
+            () => undefined, // The listener above gets the same error.
+          );
+          return;
+        }
+        show(snap);
       },
       (e) => {
         raised.current = publishError(label, e);
@@ -336,6 +363,7 @@ export function useLiveDoc<T>(
     // with it, or it outlives the screen that could explain it.
     return () => {
       unsub();
+      unconfirm?.();
       untime();
       if (raised.current) publishSuccess(label);
     };

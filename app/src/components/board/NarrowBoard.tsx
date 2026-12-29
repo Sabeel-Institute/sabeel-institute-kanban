@@ -60,7 +60,7 @@ import {
   LoadError,
   Row,
   Screen,
-  Spinner,
+  LoadingScreen,
   Title,
 } from '../ui';
 import { AddCardForm, type AddCardDraft } from './AddCardForm';
@@ -422,7 +422,7 @@ export function NarrowBoard({ boardId, user }: { boardId: string; user: SessionU
 
 
   if (board.status === 'loading' || cards.status === 'loading' || notes.status === 'loading') {
-    return <Spinner label="Loading board…" />;
+    return <LoadingScreen label="Loading board…" onBack={nav.pop} />;
   }
   // A failed cards query used to render a board with every column and no
   // cards at all — indistinguishable from someone having deleted the lot.
