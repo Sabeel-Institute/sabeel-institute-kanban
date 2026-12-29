@@ -16,6 +16,7 @@ import { SafeAreaProvider, type Edge } from 'react-native-safe-area-context';
 import { sessionCan, useSession, type SessionUser } from './src/session';
 import { initErrorReporting, setErrorUser } from './src/sentry';
 import { useNav, useHardwareBack, type Route } from './src/nav';
+import { useTheme } from './src/theme';
 import { useDeepLinks } from './src/useDeepLinks';
 import { takeLaunchLink } from './src/pendingLink';
 import { usePushOpens } from './src/usePushOpens';
@@ -39,7 +40,7 @@ import { BoardSettingsScreen } from './src/screens/BoardSettingsScreen';
 import { BoardArchiveScreen } from './src/screens/BoardArchiveScreen';
 import { BoardNotesScreen } from './src/screens/BoardNotesScreen';
 import { NotesHistoryScreen } from './src/screens/NotesHistoryScreen';
-import { CardScreen } from './src/screens/CardScreen';
+import { CardScreen, LinkedCardScreen } from './src/screens/CardScreen';
 import { MyWorkScreen } from './src/screens/MyWorkScreen';
 import { OverviewScreen } from './src/screens/OverviewScreen';
 import { NotificationsScreen } from './src/screens/NotificationsScreen';
@@ -100,6 +101,8 @@ function renderScreen(route: Route, user: SessionUser) {
           user={user}
         />
       );
+    case 'linkedCard':
+      return <LinkedCardScreen key={route.cardId} cardId={route.cardId} />;
     case 'card':
       // KEYED BY CARD ID, deliberately. Only the top of the stack renders, so a
       // card → card push (which subtasks make routine) puts the same component
@@ -180,6 +183,7 @@ const LEFT_CLAIMED: readonly Edge[] = ['left'];
 function SignedInRoutes({ user }: { user: SessionUser }) {
   const { route } = useNav();
   const { isWide } = useLayout();
+  const t = useTheme();
   // Open a shared card/board link now that the user is active (see useDeepLinks).
   useDeepLinks();
   // Same, for a push notification the user tapped (see usePushOpens).
@@ -191,7 +195,9 @@ function SignedInRoutes({ user }: { user: SessionUser }) {
   // and lose what was typed in it (issue #236).
   const showBar = !isWide && isTabRoot(route.name);
   return (
-    <View style={isWide ? styles.row : styles.fill}>
+    // Painted here, or a screen that is only a spinner shows the phone's own
+    // window behind it, which is dark in dark mode.
+    <View style={[isWide ? styles.row : styles.fill, { backgroundColor: t.bg.canvas }]}>
       {isWide ? <AppNav user={user} variant="rail" /> : null}
       <NavClaimedEdgesContext.Provider value={isWide ? LEFT_CLAIMED : showBar ? BOTTOM_CLAIMED : NO_EDGES}>
         <View style={styles.fill}>{screen}</View>

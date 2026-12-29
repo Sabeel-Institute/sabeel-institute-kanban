@@ -9,8 +9,6 @@
  * the same path (`useDeepLinks`).
  */
 import { Linking } from 'react-native';
-import { notifyUser } from './alert';
-import { findCardBoard } from './cards';
 import { parseLinkTarget, type LinkTarget } from './links';
 import { push } from './nav';
 import { WEB_ORIGIN } from './share';
@@ -18,8 +16,12 @@ import { WEB_ORIGIN } from './share';
 /** Where the app is served; on the web `WEB_ORIGIN` is wherever this tab came from. */
 const PRODUCTION_ORIGIN = 'https://sabeel-institute-kanban.web.app';
 
-/** Open a card, a board or Stats. A card's board is found live: a card can move. */
-export async function openLinkTarget(target: LinkTarget, cancelled: () => boolean = () => false) {
+/**
+ * Open a card, a board or Stats, at once: a tap that waits for the server
+ * before anything changes looks like a dead link (#252). A card's board is
+ * found on its own screen, live, because a card can move.
+ */
+export function openLinkTarget(target: LinkTarget): void {
   if (target.kind === 'board') {
     push({ name: 'board', boardId: target.boardId });
     return;
@@ -28,13 +30,7 @@ export async function openLinkTarget(target: LinkTarget, cancelled: () => boolea
     push({ name: 'stats' });
     return;
   }
-  const boardId = await findCardBoard(target.cardId);
-  if (cancelled()) return;
-  if (boardId) {
-    push({ name: 'card', boardId, cardId: target.cardId });
-  } else {
-    notifyUser('Card unavailable', "This card may have been deleted, or you're not a member of its board.");
-  }
+  push({ name: 'linkedCard', cardId: target.cardId });
 }
 
 /** A link to one of this app's screens, or null for anywhere else. */
@@ -46,6 +42,6 @@ function appLinkTarget(href: string): LinkTarget | null {
 /** What tapping a link in rich text does. */
 export function openRichHref(href: string): void {
   const target = appLinkTarget(href);
-  if (target) void openLinkTarget(target);
+  if (target) openLinkTarget(target);
   else void Linking.openURL(href).catch(() => undefined);
 }

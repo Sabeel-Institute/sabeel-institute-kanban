@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { Pressable, StyleSheet, Text, View } from 'react-native';
 import { Icon } from '../icons';
 import { allowMove } from '../moveGuard';
@@ -52,12 +52,12 @@ import {
   Button,
   Hint,
   LoadError,
+  LoadingScreen,
   IconAction,
   Card as Panel,
   Heading,
   Row,
   Screen,
-  Spinner,
   Title,
 } from '../components/ui';
 import { radius, space, type, useTheme } from '../theme';
@@ -65,6 +65,41 @@ import { useAction } from '../useAction';
 
 /** Stable empty, so Subtasks' memos don't churn while the board loads. */
 const NO_CARDS: Card[] = [];
+
+/**
+ * A card opened by its link, which holds the card's id and not its board's.
+ * On screen from the tap, and swapped for the card itself once its board is
+ * known, so Back leaves it in one step.
+ */
+export function LinkedCardScreen({ cardId }: { cardId: string }) {
+  const nav = useNav();
+  const card = useCard(cardId);
+  const boardId = card.data?.boardId;
+  const { replace } = nav;
+  useEffect(() => {
+    if (boardId) replace({ name: 'card', boardId, cardId });
+  }, [boardId, cardId, replace]);
+
+  if (card.status === 'loading' || boardId) {
+    return <LoadingScreen label="Loading card…" onBack={nav.pop} />;
+  }
+  // The rules answer the same for a card that is gone and one on a board this
+  // person is not on, so this cannot say which.
+  const known = card.status === 'ready' || card.error === 'permission-denied';
+  return (
+    <Screen width="read">
+      <Row style={styles.between}>
+        <Title>Card unavailable</Title>
+        <IconAction icon="arrow-back" label="Back" onPress={nav.pop} />
+      </Row>
+      {known ? (
+        <Hint>This card may have been deleted, or you&apos;re not a member of its board.</Hint>
+      ) : (
+        <LoadError what="this card" code={card.error} />
+      )}
+    </Screen>
+  );
+}
 
 export function CardScreen({
   boardId,
@@ -129,7 +164,7 @@ export function CardScreen({
     (boardCards.data ?? NO_CARDS).find((x) => x.id === id)?.title ?? 'another card';
 
   if (card.status === 'loading' || board.status === 'loading') {
-    return <Spinner label="Loading card…" />;
+    return <LoadingScreen label="Loading card…" onBack={nav.pop} />;
   }
 
   const c = card.data;

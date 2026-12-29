@@ -28,6 +28,8 @@ export type Route =
   | { name: 'boardNotesHistory'; boardId: string; versionId?: string }
   | { name: 'newBoard' }
   | { name: 'card'; boardId: string; cardId: string }
+  /** A card opened by its link, which does not say its board: finds it, then becomes `card`. */
+  | { name: 'linkedCard'; cardId: string }
   | { name: 'overview' }
   | { name: 'myWork' }
   | { name: 'search' }
@@ -48,7 +50,18 @@ function emit() {
   listeners.forEach((l) => l(snapshot));
 }
 
+/** The same screen, for the same thing. A route is flat, and its values are strings. */
+function sameRoute(a: Route, b: Route): boolean {
+  // A card and its link are one card, whether or not its board is known yet.
+  if ('cardId' in a && 'cardId' in b) return a.cardId === b.cardId;
+  const key = (r: Route) => JSON.stringify(Object.entries(r).filter(([, v]) => v !== undefined).sort());
+  return key(a) === key(b);
+}
+
 export function push(route: Route) {
+  // Already there: a second tap before the first one's screen is drawn. A copy
+  // on top of itself makes Back look broken (#252).
+  if (sameRoute(stack[stack.length - 1], route)) return;
   stack = [...stack, route];
   pushHistory();
   emit();
