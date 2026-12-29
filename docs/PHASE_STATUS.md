@@ -462,7 +462,7 @@ the team.
 - **Copy all details.** One tap on a board's Details copies the board's name and every detail that is filled in; on a phone it opens the share menu.
 - **The Agent actions bar in Stats no longer disappears** on Android after Agent reads or Agent writes.
 
-Deploy the web first and read both `/.well-known/` files back from production, then the phone apps: a phone reads them when the app is installed or updated. No functions, rules, indexes or secrets change. The version floor stays at 0.32.0: an older app opens these links in the browser, as it always has.
+Deploy the web first and read both `/.well-known/` files back from production, then the phone apps: a phone reads them when the app is installed or updated. No functions, rules, indexes or secrets change. The version floor went to 0.33.0 after the clients, so that everyone has the links.
 
 ### 2026-12-28 — Files on comments, agents in Stats, a weekly email — v0.32.0
 
