@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { Pressable, StyleSheet, Text, View, type LayoutChangeEvent } from 'react-native';
+import { openRichHref } from '../openLink';
 import {
   OVERVIEW_SORTS,
   OVERVIEW_SORT_LABELS,
@@ -596,7 +597,7 @@ function BoardDetails({
               <Pressable
                 accessibilityRole="link"
                 accessibilityLabel={`${f.name}: ${link}`}
-                onPress={() => void Linking.openURL(link).catch(() => undefined)}
+                onPress={() => openRichHref(link)}
               >
                 <Text style={[type.body, styles.detailLink, { color: t.text.accent }]} numberOfLines={1}>
                   {link}

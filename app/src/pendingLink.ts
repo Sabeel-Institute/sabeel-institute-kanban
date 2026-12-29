@@ -1,26 +1,44 @@
 /**
- * The link the app was launched from, resolved once and handed out a single
- * time.
+ * Links from outside the app, held until there is a screen to open them on.
  *
- * `consumeInitialLink` returns the launch target on its FIRST call and null on
- * every call after, so navigating around later never re-triggers it. It is async
- * so it can await the native `getInitialURL`; on web the launch URL was already
- * captured synchronously at module load (see deeplink.web.ts), so it resolves
- * immediately. Awaited from the signed-in shell, which means a link followed
- * while signed out is honoured right after sign-in.
+ * Listening starts when this module loads, not when the signed-in shell
+ * mounts: a phone hands over a link whenever it is tapped, which may be while
+ * the app sits at sign-in or at the rules. The latest link waits here and is
+ * handed out once, so navigating around later never opens it again.
  */
-import { getInitialLink } from './deeplink';
+import { getInitialLink, subscribeLinks } from './deeplink';
 import { parseLinkTarget, type LinkTarget } from './links';
 
-let resolved: Promise<LinkTarget | null> | null = null;
-let consumed = false;
+type Handler = (target: LinkTarget) => void;
 
-export async function consumeInitialLink(): Promise<LinkTarget | null> {
-  if (!resolved) {
-    resolved = getInitialLink().then((url) => (url ? parseLinkTarget(url) : null));
+let waiting: LinkTarget | null = null;
+let handler: Handler | null = null;
+
+function deliver(target: LinkTarget): void {
+  if (handler) handler(target);
+  else waiting = target;
+}
+
+subscribeLinks((url) => {
+  const target = parseLinkTarget(url);
+  if (target) deliver(target);
+});
+
+void getInitialLink().then((url) => {
+  const target = url ? parseLinkTarget(url) : null;
+  // A link tapped since the launch is the newer wish.
+  if (target && !waiting) deliver(target);
+});
+
+/** Open links from now on, the one waiting first. Returns how to stop. */
+export function onLink(next: Handler): () => void {
+  handler = next;
+  if (waiting) {
+    const target = waiting;
+    waiting = null;
+    next(target);
   }
-  const target = await resolved;
-  if (consumed) return null;
-  consumed = true;
-  return target;
+  return () => {
+    if (handler === next) handler = null;
+  };
 }

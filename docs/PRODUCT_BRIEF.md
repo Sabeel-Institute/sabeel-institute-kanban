@@ -917,8 +917,11 @@ of width at all times. Anything with a person or a date stays a card.
   not in Search, no files (Faisal: attachments move to Cloudflare first; a
   card linked from the notes holds a file meanwhile). **A clone** copies the
   text, not the history, its first version naming the board it came from.
-- **Links**: a card's or board's link in any rich text (notes, descriptions,
-  comments) opens it in the app (`openRichHref`), not in a browser.
+- **Links**: a card's or board's link opens it in the app wherever it is
+  tapped (Faisal, 2026-12-28): inside the app, in rich text, a detail or the
+  overview (`openRichHref`), and on a phone from any other app or web page
+  (`docs/DEVELOPING.md`, "Links that open the app"). On a computer it opens the
+  web app. Every board has a Share button beside Back, as a card has.
 
 ## Overview (2026-11-15)
 

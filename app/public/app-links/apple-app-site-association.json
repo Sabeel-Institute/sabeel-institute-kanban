@@ -1,0 +1,10 @@
+{
+  "applinks": {
+    "details": [
+      {
+        "appIDs": ["XRKWA4QRN9.com.sabeelinstitute.kanban"],
+        "components": [{ "/": "/c/*" }, { "/": "/b/*" }]
+      }
+    ]
+  }
+}

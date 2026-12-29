@@ -1,5 +1,6 @@
 import { useState } from 'react';
-import { Linking, Pressable, StyleSheet, Text, View } from 'react-native';
+import { Pressable, StyleSheet, Text, View } from 'react-native';
+import { openRichHref } from '../../openLink';
 import {
   BOARD_FIELD_NAME_MAX,
   DETAIL_LINK_MAX,
@@ -206,7 +207,7 @@ function DetailValue({
           <Pressable
             accessibilityRole="link"
             accessibilityLabel={`${field.name}: ${link}`}
-            onPress={() => void Linking.openURL(link).catch(() => undefined)}
+            onPress={() => openRichHref(link)}
           >
             {/* Selectable, as a text value is: a meeting link is copied into
                 a message as often as it is opened. */}

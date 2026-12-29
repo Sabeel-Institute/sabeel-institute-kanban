@@ -65,6 +65,8 @@ import {
 } from '../ui';
 import { AddCardForm, type AddCardDraft } from './AddCardForm';
 import { ColumnHeading } from './ColumnHeading';
+import { boardPath } from '../../links';
+import { ShareAction } from '../ShareAction';
 import { WatchColumnBell, WatchLaneBell } from './Bells';
 import { LaneHeading } from './LaneHeading';
 import { useLaneInfo } from './useLaneInfo';
@@ -496,10 +498,9 @@ export function NarrowBoard({ boardId, user }: { boardId: string; user: SessionU
   return (
     <Screen scroll={false}>
       {/*
-        ONLY Back lives up here. Archived cards and Board settings moved to the
-        column footer: three icons beside the title left a 320px phone with too
-        little room for the board's name, and Back is the one control that has to
-        be reachable from the top of every screen.
+        Share and Back, as on a card, and nothing more: Archived cards and Board
+        settings are in the column footer, because four icons beside the title
+        leave a 320px phone too little room for the board's name.
       */}
       <Row style={styles.between}>
         {/* The title shrinks and truncates so the icon keeps its place —
@@ -507,7 +508,10 @@ export function NarrowBoard({ boardId, user }: { boardId: string; user: SessionU
         <Title numberOfLines={1} style={styles.headerTitle}>
           {b.name}
         </Title>
-        <IconAction icon="arrow-back" label="Back" onPress={nav.pop} />
+        <Row style={styles.headerActions}>
+          <ShareAction label="Share board" path={boardPath(boardId)} title={b.name} />
+          <IconAction icon="arrow-back" label="Back" onPress={nav.pop} />
+        </Row>
       </Row>
 
       {/* Column pager header: which column, and where it sits in the board.
@@ -890,6 +894,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   between: { justifyContent: 'space-between' },
   headerTitle: { flexShrink: 1 },
+  headerActions: { gap: 0, flexShrink: 0 },
   grow: { flex: 1 },
   pager: { justifyContent: 'space-between', paddingVertical: space.sm },
   pagerLabel: { alignItems: 'center', flex: 1 },

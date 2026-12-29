@@ -44,6 +44,8 @@ itself is deliberately NOT darkened — that would collapse it into
   written down. A control that RESETS to a root instead of popping one screen is
   a different action and gets a different name (`All boards`, `Inbox`), which also
   keeps `getByRole('button', { name: 'Back' })` unambiguous.
+- **Share sits beside Back, on a card and on a board** (`ShareAction`), and
+  hands over a link built from the id, never from the address bar.
 - **ONE icon ink size — 24 — for every `IconAction`, and the 44x44 box is what
   spaces them.** Four sizes were in use (13/18/22/24) with no rule, three of them
   on the card screen alone. Ink and crowding are independent here: the box is

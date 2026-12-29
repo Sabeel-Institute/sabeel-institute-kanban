@@ -88,6 +88,19 @@
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="sabeelkanban"/>
       </intent-filter>
+      <!-- A card's or a board's https link opens here, not in the browser.
+           Android checks the claim against /.well-known/assetlinks.json. Only
+           these two paths: the site also serves the AI assistants' sign-in,
+           which must stay in the browser. -->
+      <intent-filter android:autoVerify="true">
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="https"/>
+        <data android:host="sabeel-institute-kanban.web.app"/>
+        <data android:pathPrefix="/c/"/>
+        <data android:pathPrefix="/b/"/>
+      </intent-filter>
     </activity>
   </application>
 </manifest>

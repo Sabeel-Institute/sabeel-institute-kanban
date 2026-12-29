@@ -724,17 +724,20 @@ The same split exists on Android and is worth the analogy: the Firebase Android
 app and the upload keystore are identity and signing; the Play Console listing is
 distribution. Neither creates the other there either.
 
-## App ID capabilities — enable exactly ONE
+## App ID capabilities — enable exactly TWO
 
 The Apple Developer portal shows a long list when you register the identifier.
-For this app the answer is **Push Notifications, and nothing else.** Leave
-whatever Apple ticks by default alone; do not add anything from the list.
+For this app the answer is **Push Notifications and Associated Domains, and
+nothing else.** Associated Domains is what lets a card's or a board's link open
+the app (`docs/DEVELOPING.md`, "Links that open the app"); `app/app.json`'s
+`ios.associatedDomains` writes the entitlement at prebuild. Leave whatever
+Apple ticks by default alone; do not add anything from the list.
 
 Every other capability is a claim about what the app does, and claiming one you
 do not use is not free — several trigger extra review questions or require
 matching entitlements that then have to be justified.
 
-Three that look like they might apply and do not:
+Two that look like they might apply and do not:
 
 - **Push Notifications → Broadcast.** A sub-option of the one capability we do
   want, so it is easy to tick by reflex. It is for updating **Live Activities**
@@ -751,9 +754,11 @@ Three that look like they might apply and do not:
   sends `notification: { title, body }` with a `data` block for routing, never
   `contentAvailable`, and the client registers no background message handler. The
   system displays the alert and the app routes on tap. No background mode needed.
-- **Associated Domains.** That is for universal links (`https://` URLs opening
-  the app). Routing here goes through the custom `sabeelkanban` scheme, and the
-  repo has no `applinks` configuration.
+
+**Changing a capability invalidates the App Store profile.** Every build signs
+with it, so mint it again under the same name straight after (`POST
+/v1/bundleIdCapabilities`, then steps 2, 4 and 5 of the renewal above, for this
+app alone).
 
 **Sign in with Apple is deliberately NOT enabled.** Guideline 4.8 requires an
 equivalent private login option when an app uses a third-party login for the

@@ -20,6 +20,11 @@ export function cardPath(cardId: string): string {
   return `/c/${cardId}`;
 }
 
+/** The path a board link points at: the id, so a renamed board keeps its links. */
+export function boardPath(boardId: string): string {
+  return `/b/${boardId}`;
+}
+
 /** Strip scheme+host and query/hash from a full URL or bare path → just the path. */
 function toPath(input: string): string {
   const withoutOrigin = input.replace(/^[a-z][a-z0-9+.-]*:\/\/[^/]*/i, '');
@@ -29,9 +34,9 @@ function toPath(input: string): string {
 
 /**
  * Parse an incoming link (full https URL, custom-scheme URL, or bare path) into
- * a navigation target, or null when it is not one of ours. Generated links are
- * always https, so this is exercised by real shared links and by Android App
- * Links (v2); the raw `sabeelkanban://` dev form is not relied on here.
+ * a navigation target, or null when it is not one of ours. Which https links a
+ * phone hands to the app is declared elsewhere, once per platform, and
+ * `appLinks.test.ts` holds those to the card and board paths here.
  */
 export function parseLinkTarget(input: string): LinkTarget | null {
   const path = toPath(input).replace(/\/+$/, '');

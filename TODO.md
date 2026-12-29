@@ -213,9 +213,9 @@ creation**.
       the bundle id and SKU cannot.
       **TestFlight is a tab inside the app record**, not a top-level section — it
       does not exist until the app does.
-- [x] **App ID capabilities: Push Notifications only** (2026-08-04). Not
-      Background Modes (our pushes are alerts, not silent), not Associated
-      Domains (no universal links), not Sign in with Apple (the enterprise-account
+- [x] **App ID capabilities: Push Notifications** (2026-08-04) **and Associated
+      Domains** (2026-12-28, for links that open the app). Not Background
+      Modes (our pushes are alerts, not silent), not Sign in with Apple (the enterprise-account
       exemption to guideline 4.8 applies). Reasoning in `docs/IOS-BUILD.md`.
 - [x] **APNs authentication key** (2026-08-04). It is the `APNS_KEY` secret
       the functions send to iPhones with (`functions/src/apns.ts`);

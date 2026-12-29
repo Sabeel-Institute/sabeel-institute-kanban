@@ -5,9 +5,10 @@
  *
  * A focused suite: fields of every type added on the Details page, values set,
  * refused and cleared, fields renamed, reordered and removed with their
- * values, the board's history naming each change, the limit of twenty, and a
- * member who reads every value and is offered no editor. What the stored
- * document holds is read back with the Admin SDK, not assumed from the screen.
+ * values, the board's history naming each change, the limit of twenty, a
+ * member who reads every value and is offered no editor, and the board's own
+ * link, shared and followed. What the stored document holds is read back with
+ * the Admin SDK, not assumed from the screen.
  */
 import { chromium } from 'playwright';
 import { spawn } from 'node:child_process';
@@ -397,7 +398,6 @@ try {
     ],
     details: { fld_t: 'Sara and Omar', fld_s: '2027-06-21' },
   });
-  await ctx.close();
 
   // ---- A member reads them --------------------------------------------------------
   const mctx = await browser.newContext({ viewport: { width: 1280, height: 950 } });
@@ -438,6 +438,36 @@ try {
       (await mpage.getByLabel('Start date', { exact: true }).count()) === 0,
   );
   await mctx.close();
+
+  // ---- A board's link: shared from its header, opened from a detail ---------
+  await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const boardUrl = new URL(`/b/${boardId}`, BASE).href;
+  await db.doc(`boards/${boardId}`).update({
+    fields: [{ id: 'fld_board', name: 'Course board', type: 'link' }],
+    details: { fld_board: boardUrl },
+  });
+  const boardLink = page.getByRole('link', { name: `Course board: ${boardUrl}` });
+  await page.goto(boardUrl);
+  const share = page.getByRole('button', { name: 'Share board' });
+  await share.waitFor({ timeout: 30000 });
+  await share.click();
+  check(
+    'Share board copies the board’s link, and says so',
+    await page.getByText('Link copied').waitFor({ timeout: 5000 }).then(() => true, () => false),
+  );
+  const copied = await page.evaluate(() => navigator.clipboard.readText());
+  check('the link copied is the board’s', copied === boardUrl, copied);
+  await page.getByRole('button', { name: 'Board settings' }).click();
+  await page.getByRole('button', { name: 'Details', exact: true }).click();
+  await boardLink.waitFor({ timeout: 20000 });
+  const tabs = ctx.pages().length;
+  await boardLink.click();
+  check(
+    'a board’s link in a detail opens the board in this app',
+    await share.waitFor({ timeout: 15000 }).then(() => true, () => false),
+  );
+  check('and not in another tab', ctx.pages().length === tabs);
+  await ctx.close();
 } catch (e) {
   await captureFailure(e);
   throw e;

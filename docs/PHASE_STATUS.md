@@ -58,7 +58,9 @@ When a release changes what an old build gets wrong, raise the version floor
 to it last, once the web, Play and TestFlight have it (`docs/DEPLOY.md`
 § Retiring old builds).
 
-**Owed now**: nothing.
+**Owed now**, for links that open the app and Share on a board: the pictures
+of a board's header, where Share is new (`board`, `notes`, `lanes`), and the
+manual's What's new. No film: the one on sharing shows a card.
 
 Rich text on app-kit changes no film or picture: a
 browser's blank line between paragraphs and the link panel's rules are not

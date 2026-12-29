@@ -35,6 +35,8 @@ import { useSelection } from '../../useSelection';
 import { createAutoScroller } from './autoScroll';
 import { BulkBar } from '../BulkBar';
 import { IconAction, LoadError } from '../ui';
+import { boardPath } from '../../links';
+import { ShareAction } from '../ShareAction';
 import { NewCardBell, WatchColumnBell, WatchLaneBell } from './Bells';
 import { ColumnHeading } from './ColumnHeading';
 import { LaneHeading } from './LaneHeading';
@@ -1250,6 +1252,7 @@ export function WideBoard({ boardId, user }: { boardId: string; user: SessionUse
             label={canManage ? 'Board settings' : 'About this board'}
             onPress={() => nav.push({ name: 'boardSettings', boardId })}
           />
+          <ShareAction label="Share board" path={boardPath(boardId)} title={b.name} />
           <IconAction icon="arrow-back" label="Back" onPress={nav.pop} />
         </div>
       </div>

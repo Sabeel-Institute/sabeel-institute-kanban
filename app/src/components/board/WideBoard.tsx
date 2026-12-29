@@ -40,6 +40,8 @@ import {
 } from '../ui';
 import { AddCardForm, type AddCardDraft } from './AddCardForm';
 import { ColumnHeading } from './ColumnHeading';
+import { boardPath } from '../../links';
+import { ShareAction } from '../ShareAction';
 import { WatchColumnBell, WatchLaneBell } from './Bells';
 import { LaneHeading } from './LaneHeading';
 import { allowMove } from '../../moveGuard';
@@ -251,6 +253,7 @@ export function WideBoard({ boardId, user }: { boardId: string; user: SessionUse
             label={canManage ? 'Board settings' : 'About this board'}
             onPress={() => nav.push({ name: 'boardSettings', boardId })}
           />
+          <ShareAction label="Share board" path={boardPath(boardId)} title={b.name} />
           <IconAction icon="arrow-back" label="Back" onPress={nav.pop} />
         </Row>
       </Row>
