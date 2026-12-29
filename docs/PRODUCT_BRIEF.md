@@ -856,6 +856,11 @@ field has an empty Details page and nothing else changes.
   board"). **The board's owners and admins change them**: each value with its
   own pencil and editor, a date from a picker, and the fields behind "Edit
   fields". Removing a field removes its value in the same write.
+- **Copy all** (2026-12-28) hands over every filled value as plain text, one
+  line each under the board's name (`detailsText`): copied on a computer, the
+  share sheet on a phone. For everyone who reads the page; not shown while the
+  fields are edited. The text does not follow later changes, so on a card a
+  link to the board is the better choice.
 - **A link opens only when it is http or https** (`safeLink`), checked when
   saved and again when tapped, since another client could have stored
   anything.

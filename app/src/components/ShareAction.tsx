@@ -6,25 +6,18 @@
  * that open the app"); anywhere else it opens the web app. Where there is no
  * share sheet the link is copied, and the button says so.
  */
-import { useEffect, useRef, useState } from 'react';
 import { shareLink, WEB_ORIGIN } from '../share';
 import { Hint, IconAction } from './ui';
+import { useBriefNote } from './useBriefNote';
 
 export function ShareAction({ label, path, title }: { label: string; path: string; title: string }) {
-  const [copied, setCopied] = useState(false);
-  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined);
-  useEffect(() => () => clearTimeout(timer.current), []);
-
+  const [note, say] = useBriefNote();
   const onShare = async () => {
-    if ((await shareLink(`${WEB_ORIGIN}${path}`, title)) !== 'copied') return;
-    setCopied(true);
-    clearTimeout(timer.current);
-    timer.current = setTimeout(() => setCopied(false), 2200);
+    if ((await shareLink(`${WEB_ORIGIN}${path}`, title)) === 'copied') say('Link copied');
   };
-
   return (
     <>
-      {copied ? <Hint>Link copied</Hint> : null}
+      {note ? <Hint>{note}</Hint> : null}
       <IconAction icon="share" label={label} onPress={() => void onShare()} />
     </>
   );

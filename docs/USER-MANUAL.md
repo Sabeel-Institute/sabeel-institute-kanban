@@ -1039,6 +1039,12 @@ The pages:
   Link) and a name. A field's type is chosen once: to change it, remove the
   field and add another. A board can have up to twenty.
 
+  To use the details somewhere else, tap **Copy all details** at the top (on a
+  phone, **Share all details**, which offers Copy, WhatsApp and the rest). You
+  get every value that is filled in, as text. The text won't change when the
+  details do, so on a card, a link to the board is usually better: tap
+  **Share** on the board to get it.
+
   **Start date** and **End date** are dates with fixed names, one of each at
   most, and the only details other screens read, so no other field can be
   called either. A link must start with `http://` or `https://`, and a number

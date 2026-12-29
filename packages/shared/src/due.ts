@@ -99,9 +99,17 @@ const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', '
 
 /** A day key as "3 Nov", with the year when it is not this year's. */
 export function shortDay(dayKey: string, today: string): string {
-  const [y, m, d] = dayKey.split('-').map(Number);
-  const day = `${d} ${MONTHS[m - 1]}`;
-  return y === Number(today.slice(0, 4)) ? day : `${day} ${y}`;
+  return dayKey.slice(0, 4) === today.slice(0, 4) ? dayAndMonth(dayKey) : fullDay(dayKey);
+}
+
+/** A day key as "3 Nov 2026", for text that will be read who knows when. */
+export function fullDay(dayKey: string): string {
+  return `${dayAndMonth(dayKey)} ${Number(dayKey.slice(0, 4))}`;
+}
+
+function dayAndMonth(dayKey: string): string {
+  const [, m, d] = dayKey.split('-').map(Number);
+  return `${d} ${MONTHS[m - 1]}`;
 }
 
 /**

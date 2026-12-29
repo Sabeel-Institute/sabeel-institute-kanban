@@ -6,8 +6,8 @@
  * A focused suite: fields of every type added on the Details page, values set,
  * refused and cleared, fields renamed, reordered and removed with their
  * values, the board's history naming each change, the limit of twenty, a
- * member who reads every value and is offered no editor, and the board's own
- * link, shared and followed. What the stored document holds is read back with
+ * member who reads every value and is offered no editor, every
+ * value copied at once, and the board's own link, shared and followed. What the stored document holds is read back with
  * the Admin SDK, not assumed from the screen.
  */
 import { chromium } from 'playwright';
@@ -432,6 +432,10 @@ try {
       (await mpage.getByRole('button', { name: 'Details', exact: true }).getAttribute('aria-current')) === 'page',
   );
   check(
+    'and can copy them all',
+    await mpage.getByRole('button', { name: 'Copy all details' }).isVisible(),
+  );
+  check(
     'and is offered no editor at all',
     (await mpage.getByRole('button', { name: 'Edit fields' }).count()) === 0 &&
       (await mpage.getByRole('button', { name: /^Edit / }).count()) === 0 &&
@@ -439,8 +443,30 @@ try {
   );
   await mctx.close();
 
-  // ---- A board's link: shared from its header, opened from a detail ---------
+  // ---- Copy all: every value, for an owner and a member alike ---------------
   await ctx.grantPermissions(['clipboard-read', 'clipboard-write']);
+  const copyAll = page.getByRole('button', { name: 'Copy all details' });
+  const done = page.getByRole('button', { name: 'Done', exact: true });
+  if (await done.isVisible()) await done.click();
+  await copyAll.waitFor({ timeout: 20000 });
+  await copyAll.click();
+  check(
+    'Copy all says it copied',
+    await page.getByText('Details copied').waitFor({ timeout: 5000 }).then(() => true, () => false),
+  );
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  check(
+    'and copies the board and each filled value, dates with their year',
+    text === `${BOARD}\nTeachers: Sara and Omar\nStart date: 21 Jun 2027`,
+    JSON.stringify(text),
+  );
+  await page.getByRole('button', { name: 'Edit fields' }).click();
+  await done.waitFor({ timeout: 10000 });
+  check('it is not offered while the fields are edited', (await copyAll.count()) === 0);
+  await done.click();
+  await copyAll.waitFor({ timeout: 10000 });
+
+  // ---- A board's link: shared from its header, opened from a detail ---------
   const boardUrl = new URL(`/b/${boardId}`, BASE).href;
   await db.doc(`boards/${boardId}`).update({
     fields: [{ id: 'fld_board', name: 'Course board', type: 'link' }],
