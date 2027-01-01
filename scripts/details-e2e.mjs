@@ -31,6 +31,9 @@ process.env.GCLOUD_PROJECT = PROJECT;
 initializeApp({ projectId: PROJECT });
 const db = getFirestore();
 
+/** Next year: a date shows its year only when that is not this year's (shared `due.ts`). */
+const YEAR = new Date().getFullYear() + 1;
+
 const results = [];
 function check(name, ok, detail = '') {
   results.push({ name, ok });
@@ -211,30 +214,30 @@ try {
       .then(() => true, () => false),
   );
 
-  await page.getByLabel('Start date', { exact: true }).fill('2027-06-21');
-  await page.getByLabel('Orientation', { exact: true }).fill('2027-06-14');
+  await page.getByLabel('Start date', { exact: true }).fill(`${YEAR}-06-21`);
+  await page.getByLabel('Orientation', { exact: true }).fill(`${YEAR}-06-14`);
   const idOf = async (name) => (await stored()).fields.find((f) => f.name === name).id;
   const startId = await idOf('Start date');
   const orientationId = await idOf('Orientation');
   const values = (
-    await storedOnce((d) => d.details?.[startId] === '2027-06-21' && d.details?.[orientationId] === '2027-06-14')
+    await storedOnce((d) => d.details?.[startId] === `${YEAR}-06-21` && d.details?.[orientationId] === `${YEAR}-06-14`)
   ).details;
   check(
     'a date is stored as YYYY-MM-DD',
-    values[startId] === '2027-06-21' && values[orientationId] === '2027-06-14',
+    values[startId] === `${YEAR}-06-21` && values[orientationId] === `${YEAR}-06-14`,
     JSON.stringify(values),
   );
 
   // Typed as a person types it, a key at a time, into the year of a date
   // already set: the field passes through 0002, 0020 and 0202 on the way to
-  // 2028. One write, of the date meant, and nothing in between. (`fill` sets
+  // the year after next. One write, of the date meant, and nothing in between. (`fill` sets
   // the whole value at once, which is how writing every keystroke went unseen.)
   await page.getByLabel('Start date', { exact: true }).focus();
   await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowRight');
-  await page.keyboard.type('2028', { delay: 150 });
+  await page.keyboard.type(String(YEAR + 1), { delay: 150 });
   await page.keyboard.press('Enter');
-  const typed = await storedOnce((d) => d.details?.[startId] === '2028-06-21');
+  const typed = await storedOnce((d) => d.details?.[startId] === `${YEAR + 1}-06-21`);
   // The history line for the date meant is waited for first, then the history
   // is watched for two seconds more: triggers run in parallel on the
   // emulator, so a line for an earlier write is not sure to land first.
@@ -242,7 +245,7 @@ try {
     (await db.collection(`boards/${boardId}/activity`).get()).docs
       .map((d) => d.data())
       .filter((e) => e.type === 'detailChanged');
-  for (let i = 0; i < 60 && !(await lines()).some((e) => e.to === '2028-06-21'); i += 1) {
+  for (let i = 0; i < 60 && !(await lines()).some((e) => e.to === `${YEAR + 1}-06-21`); i += 1) {
     await page.waitForTimeout(300);
   }
   let midway = [];
@@ -252,23 +255,23 @@ try {
   }
   check(
     'typing a year writes the date meant and nothing in between',
-    typed.details[startId] === '2028-06-21' && midway.length === 0,
+    typed.details[startId] === `${YEAR + 1}-06-21` && midway.length === 0,
     `${typed.details[startId]}; midway ${midway.map((e) => e.to).join(',')}`,
   );
-  await page.getByLabel('Start date', { exact: true }).fill('2027-06-21');
+  await page.getByLabel('Start date', { exact: true }).fill(`${YEAR}-06-21`);
   await page.getByLabel('Orientation', { exact: true }).focus();
-  await storedOnce((d) => d.details?.[startId] === '2027-06-21');
+  await storedOnce((d) => d.details?.[startId] === `${YEAR}-06-21`);
 
   // A date chosen and the screen left at once, inside the pause the field
   // waits for: still written. Left by the browser's Back, with focus still in
   // the field (a click on Back would blur it, and the blur would write it), so
   // only the field's write on going away can save it.
-  await page.getByLabel('Orientation', { exact: true }).fill('2027-06-15');
+  await page.getByLabel('Orientation', { exact: true }).fill(`${YEAR}-06-15`);
   await page.goBack();
-  const left = await storedOnce((d) => d.details?.[orientationId] === '2027-06-15');
+  const left = await storedOnce((d) => d.details?.[orientationId] === `${YEAR}-06-15`);
   check(
     'a date chosen and the screen left at once is still written',
-    left.details?.[orientationId] === '2027-06-15',
+    left.details?.[orientationId] === `${YEAR}-06-15`,
     String(left.details?.[orientationId]),
   );
   await page.getByRole('button', { name: 'Board settings' }).click();
@@ -396,7 +399,7 @@ try {
       { id: 'fld_t', name: 'Teachers', type: 'text' },
       { id: 'fld_s', name: 'Start date', type: 'start' },
     ],
-    details: { fld_t: 'Sara and Omar', fld_s: '2027-06-21' },
+    details: { fld_t: 'Sara and Omar', fld_s: `${YEAR}-06-21` },
   });
 
   // ---- A member reads them --------------------------------------------------------
@@ -428,7 +431,7 @@ try {
   await mpage.getByText('Sara and Omar').waitFor({ timeout: 20000 });
   check(
     'a member reads every value, Details first',
-    (await mpage.getByText('21 Jun 2027').isVisible()) &&
+    (await mpage.getByText(`21 Jun ${YEAR}`).isVisible()) &&
       (await mpage.getByRole('button', { name: 'Details', exact: true }).getAttribute('aria-current')) === 'page',
   );
   check(
@@ -457,7 +460,7 @@ try {
   const text = await page.evaluate(() => navigator.clipboard.readText());
   check(
     'and copies the board and each filled value, dates with their year',
-    text === `${BOARD}\nTeachers: Sara and Omar\nStart date: 21 Jun 2027`,
+    text === `${BOARD}\nTeachers: Sara and Omar\nStart date: 21 Jun ${YEAR}`,
     JSON.stringify(text),
   );
   await page.getByRole('button', { name: 'Edit fields' }).click();

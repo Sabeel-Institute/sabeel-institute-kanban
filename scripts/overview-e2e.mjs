@@ -40,6 +40,9 @@ const db = getFirestore();
 const SHOTS = resolve(import.meta.dirname, '..', 'shots');
 mkdirSync(SHOTS, { recursive: true });
 
+/** Next year: a date shows its year only when that is not this year's (shared `due.ts`). */
+const YEAR = new Date().getFullYear() + 1;
+
 const results = [];
 function check(name, ok, detail = '') {
   results.push({ name, ok });
@@ -197,7 +200,7 @@ try {
         { id: 'f_notes', name: 'Notes', type: 'text' },
       ],
       details: {
-        f_start: '2027-07-01',
+        f_start: `${YEAR}-07-01`,
         f_teach: 'Sara and Omar',
         f_zoom: 'https://meet.example.org/alpha',
         f_fee: '1200',
@@ -206,7 +209,7 @@ try {
     },
     [F, O],
   );
-  await board('ov_beta', 'Beta Course', PS, { details: { f_start: '2027-03-01' }, createdAt: 4000 }, [O]);
+  await board('ov_beta', 'Beta Course', PS, { details: { f_start: `${YEAR}-03-01` }, createdAt: 4000 }, [O]);
   // Gamma has a detail and no dates: its name is the title's one line (#118).
   await board(
     'ov_gamma',
@@ -222,7 +225,7 @@ try {
     },
     [F, O],
   );
-  await board('ov_delta', 'Delta Retreat', [...PS, 'Wrap-up'], { details: { f_start: '2027-05-01' }, createdAt: 3000 }, [F]);
+  await board('ov_delta', 'Delta Retreat', [...PS, 'Wrap-up'], { details: { f_start: `${YEAR}-05-01` }, createdAt: 3000 }, [F]);
   await board('ov_tmpl', 'Template Program', PS, { template: true, createdAt: 5000 }, [F, O]);
   await board('ov_old', 'Old Program', PS, { archived: true, createdAt: 6000 }, [F, O]);
   await board('ov_other_old', 'Other Archived Program', PS, { archived: true, createdAt: 6100 }, [O]);
@@ -319,7 +322,7 @@ try {
   const alpha = await rowLabel(page, 'Alpha Camp');
   check(
     'a row names each lane and its state',
-    alpha?.startsWith('Alpha Camp, Starts 1 Jul 2027: ') &&
+    alpha?.startsWith(`Alpha Camp, Starts 1 Jul ${YEAR}: `) &&
       alpha.includes('Planning, all finished;') &&
       alpha.includes('Supplies, a card is late, 0 of 1 finished'),
     alpha ?? 'no label',

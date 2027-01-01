@@ -451,7 +451,7 @@ try {
     await addField('Link', 'Zoom link');
     await admin.getByRole('button', { name: 'Done', exact: true }).click();
     await admin.getByLabel('Start date', { exact: true }).fill('2027-06-21');
-    await admin.getByText('21 Jun 2027').waitFor({ timeout: 25000 }).catch(() => undefined);
+    await admin.getByText(/21 Jun( 2027)?$/).first().waitFor({ timeout: 25000 }).catch(() => undefined);
     for (const [field, value] of [
       ['Teachers', 'Sara and Omar'],
       ['Zoom link', 'https://meet.example.org/summer'],
@@ -508,7 +508,7 @@ try {
     await admin.getByRole('button', { name: 'Board settings' }).click();
     await settingsPage('Details');
     await admin.getByLabel('Start date', { exact: true }).fill('2027-09-13');
-    await admin.getByText('13 Sept 2027').or(admin.getByText('13 Sep 2027')).first().waitFor({ timeout: 25000 }).catch(() => undefined);
+    await admin.getByText(/13 Sept?( 2027)?$/).first().waitFor({ timeout: 25000 }).catch(() => undefined);
   }
 } catch (e) {
   skipped('the second program', e);
